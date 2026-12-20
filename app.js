@@ -9,6 +9,9 @@ const $ = (id) => document.getElementById(id);
 const screens = ["setup-screen","lobby-screen","game-screen","finish-screen"];
 let roomCode = null, playerId = null, isHost = false, roomState = null, channel = null;
 let selectedCharacter = null, searchResults = [], toastTimer = null;
+const SESSION_KEY = "anime-auction-session-v1";
+function saveSession(){ if(roomCode && playerId) localStorage.setItem(SESSION_KEY, JSON.stringify({roomCode,playerId,isHost})); }
+function clearSession(){ localStorage.removeItem(SESSION_KEY); roomCode=null; playerId=null; isHost=false; roomState=null; if(channel) db.removeChannel(channel); channel=null; }
 
 function showScreen(id){ screens.forEach(s => $(s).classList.toggle("hidden",s!==id)); }
 function message(id,text){ $(id).textContent=text||""; }
@@ -45,12 +48,14 @@ async function joinRoom(){
   const state={...data.state,players:[...data.state.players,{id:playerId,name:$("player-name").value.trim()||"Player 2",budget:20,team:[]}],status:"between"};
   const {error:updateError}=await db.from("draft_rooms").update({state}).eq("code",code);
   if(updateError){message("setup-message","Не удалось войти: "+updateError.message);return;}
-  roomState=state;await enterRoom();
+  roomState=state;saveSession();await enterRoom();
 }
 async function enterRoom(){
   const {data,error}=await db.from("draft_rooms").select("*").eq("code",roomCode).single();
   if(error){toast("Не удалось загрузить комнату");return;}
   roomState=data.state;
+  saveSession();
+  if(channel) await db.removeChannel(channel);
   channel=db.channel("draft-"+roomCode).on("postgres_changes",{event:"UPDATE",schema:"public",table:"draft_rooms",filter:`code=eq.${roomCode}`},payload=>{
     roomState=payload.new.state;render();
   }).subscribe();
@@ -110,12 +115,19 @@ async function action(actionName,amount=null,character=null){
   roomState=data;render();
 }
 async function startDraft(){
-  if(!isHost||roomState.players.length!==2)return;
-  selectedCharacter=null;await searchCharacters("Ichigo");
-  $("host-next").classList.remove("hidden");$("lobby-message").textContent="Выбери первого персонажа в поиске ниже.";
-  showScreen("game-screen");renderGame();$("host-next").classList.remove("hidden");
+  if(!isHost || roomState?.players?.length!==2){ toast("Сначала дождись второго игрока."); return; }
+  // Show the draft screen immediately; the external character API may be slow or rate-limited.
+  selectedCharacter=null;
+  showScreen("game-screen");
+  renderGame();
+  $("host-next").classList.remove("hidden");
   $("between-title").textContent="Выбери первого персонажа";
-  $("between-subtitle").textContent="Найди героя из любого аниме.";
+  $("between-subtitle").textContent="Найди героя из любого аниме, затем нажми «Следующий аукцион».";
+  $("next-character").disabled=true;
+  searchCharacters("Ichigo").catch(err=>{
+    console.error(err);
+    $("search-results").innerHTML='<div class="message">Поиск временно недоступен. Введи имя персонажа и нажми «Найти».</div>';
+  });
 }
 async function searchCharacters(query){
   if(!query.trim())return;
@@ -132,6 +144,18 @@ async function nextCharacter(){
   await action(roomState.round===0?"start":"next",null,selectedCharacter);
   selectedCharacter=null;$("next-character").disabled=true;$("search-results").innerHTML="";
 }
+async function restoreSession(){
+  let saved;
+  try { saved=JSON.parse(localStorage.getItem(SESSION_KEY)||"null"); } catch(e) { saved=null; }
+  if(!saved?.roomCode || !saved?.playerId || !db) return;
+  roomCode=saved.roomCode; playerId=saved.playerId; isHost=!!saved.isHost;
+  const {data,error}=await db.from("draft_rooms").select("state").eq("code",roomCode).maybeSingle();
+  if(error || !data){ clearSession(); return; }
+  roomState=data.state;
+  channel=db.channel("draft-"+roomCode).on("postgres_changes",{event:"UPDATE",schema:"public",table:"draft_rooms",filter:`code=eq.${roomCode}`},payload=>{ roomState=payload.new.state; render(); }).subscribe();
+  render();
+}
+
 $("create-room").addEventListener("click",createRoom);
 $("join-room").addEventListener("click",joinRoom);
 $("room-code").addEventListener("input",e=>e.target.value=e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,""));
@@ -143,6 +167,8 @@ $("next-character").addEventListener("click",nextCharacter);
 document.querySelectorAll(".bid-btn").forEach(b=>b.addEventListener("click",()=>action("bid",(roomState.currentBid||0)+Number(b.dataset.step))));
 $("pass-btn").addEventListener("click",()=>action("pass"));
 $("free-pick-btn").addEventListener("click",()=>action("free"));
-$("new-room").addEventListener("click",()=>location.reload());
+$("new-room").addEventListener("click",()=>{clearSession();location.reload();});
 
 if(!configured){$("setup-message").textContent="Демо-проект подготовлен. Для создания онлайн-комнат добавь ключи Supabase в app.js — см. README.md.";}
+
+restoreSession().catch(err=>{ console.error("Session restore failed",err); toast("Не удалось восстановить комнату. Обнови страницу."); });
