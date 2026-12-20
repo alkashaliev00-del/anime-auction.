@@ -9,9 +9,73 @@ const $ = (id) => document.getElementById(id);
 const screens = ["setup-screen","lobby-screen","game-screen","finish-screen"];
 let roomCode = null, playerId = null, isHost = false, roomState = null, channel = null;
 let selectedCharacter = null, searchResults = [], toastTimer = null, sessionRestoreCancelled = false;
+let syncTimer = null, syncInFlight = false;
 const SESSION_KEY = "anime-auction-session-v1";
+
+// Curated random pool: 30 recognizable characters from each of the six selected anime.
+const CHARACTER_POOL = [
+  ...[
+    "Naruto Uzumaki","Sasuke Uchiha","Sakura Haruno","Kakashi Hatake","Itachi Uchiha","Madara Uchiha","Obito Uchiha","Minato Namikaze","Hashirama Senju","Tobirama Senju","Pain (Nagato)","Konan","Jiraiya","Orochimaru","Tsunade","Gaara","Rock Lee","Might Guy","Shikamaru Nara","Hinata Hyuga","Neji Hyuga","Killer B","Kaguya Otsutsuki","Kisame Hoshigaki","Deidara","Sasori","Hidan","Kakuzu","Shisui Uchiha","Kabuto Yakushi"
+  ].map(name=>({name,anime:"Naruto"})),
+  ...[
+    "Ichigo Kurosaki","Sosuke Aizen","Ulquiorra Cifer","Yhwach","Kenpachi Zaraki","Byakuya Kuchiki","Toshiro Hitsugaya","Rukia Kuchiki","Kisuke Urahara","Yoruichi Shihouin","Shunsui Kyoraku","Genryusai Yamamoto","Grimmjow Jaegerjaquez","Coyote Starrk","Baraggan Louisenbairn","Nelliel Tu Odelschwanck","Orihime Inoue","Uryu Ishida","Renji Abarai","Mayuri Kurotsuchi","Gin Ichimaru","Kaname Tosen","Isshin Kurosaki","Retsu Unohana","Jugram Haschwalth","Bambietta Basterbine","Askin Nakk Le Vaar","Gerard Valkyrie","Shinji Hirako"
+  ].map(name=>({name,anime:"Bleach"})),
+  ...[
+    "Saitama","Genos","Garou","Boros","Tatsumaki","Fubuki","King","Bang","Atomic Samurai","Mumen Rider","Speed-o'-Sound Sonic","Lord Boros","Blast","Metal Bat","Watchdog Man","Child Emperor","Drive Knight","Flashy Flash","Puri-Puri Prisoner","Tanktop Master","Silver Fang","Psykos","Orochi","Evil Natural Water","Homeless Emperor","Black Sperm","Gouketsu","Suiryu","Mosquito Girl","Deep Sea King"
+  ].map(name=>({name,anime:"One-Punch Man"})),
+  ...[
+    "Yuji Itadori","Satoru Gojo","Ryomen Sukuna","Megumi Fushiguro","Nobara Kugisaki","Yuta Okkotsu","Maki Zenin","Toji Fushiguro","Suguru Geto","Kento Nanami","Aoi Todo","Mahito","Choso","Jogo","Hanami","Dagon","Toge Inumaki","Panda","Kinji Hakari","Hiromi Higuruma","Yuki Tsukumo","Uraume","Mai Zenin","Mei Mei","Kokichi Muta","Naoya Zenin","Rika Orimoto","Atsuya Kusakabe","Takuma Ino","Junpei Yoshino"
+  ].map(name=>({name,anime:"Jujutsu Kaisen"})),
+  ...[
+    "Tanjiro Kamado","Nezuko Kamado","Zenitsu Agatsuma","Inosuke Hashibira","Giyu Tomioka","Kyojuro Rengoku","Tengen Uzui","Shinobu Kocho","Mitsuri Kanroji","Muichiro Tokito","Sanemi Shinazugawa","Gyomei Himejima","Obanai Iguro","Muzan Kibutsuji","Kokushibo","Doma","Akaza","Rui","Daki","Gyutaro","Enmu","Kanao Tsuyuri","Genya Shinazugawa","Kanae Kocho","Sabito","Makomo","Hotaru Haganezuka","Tamayo","Yushiro","Kaigaku"
+  ].map(name=>({name,anime:"Demon Slayer"})),
+  ...[
+    "Eren Yeager","Mikasa Ackerman","Levi Ackerman","Armin Arlert","Erwin Smith","Reiner Braun","Annie Leonhart","Bertholdt Hoover","Zeke Yeager","Jean Kirstein","Connie Springer","Sasha Blouse","Hange Zoe","Historia Reiss","Ymir","Kenny Ackerman","Pieck Finger","Porco Galliard","Falco Grice","Gabi Braun","Floch Forster","Grisha Yeager","Carla Yeager","Frieda Reiss","Rod Reiss","Marcel Galliard","Willy Tybur","Yelena","Onyankopon","Keith Shadis"
+  ].map(name=>({name,anime:"Attack on Titan"}))
+];
+
+function pickRandomCharacter(){
+  const used = new Set((roomState?.usedCharacters || []).map(x=>`${x.anime}::${x.name}`));
+  const available = CHARACTER_POOL.filter(c=>!used.has(`${c.anime}::${c.name}`));
+  if(!available.length) return null;
+  return available[Math.floor(Math.random()*available.length)];
+}
+
+async function getCharacterImage(character){
+  // Character selection never depends on this optional image lookup.
+  const controller = new AbortController();
+  const timer = setTimeout(()=>controller.abort(),5000);
+  try{
+    const url=`https://api.jikan.moe/v4/characters?q=${encodeURIComponent(character.name)}&limit=8`;
+    const res=await fetch(url,{signal:controller.signal});
+    if(!res.ok) return "";
+    const json=await res.json();
+    const target=character.name.toLowerCase().replace(/[^a-z0-9]/g,"");
+    const match=(json.data||[]).find(x=>String(x.name||"").toLowerCase().replace(/[^a-z0-9]/g,"")===target) || (json.data||[])[0];
+    return match?.images?.webp?.image_url || match?.images?.jpg?.image_url || "";
+  }catch(e){ return ""; }
+  finally{ clearTimeout(timer); }
+}
+
 function saveSession(){ if(roomCode && playerId) localStorage.setItem(SESSION_KEY, JSON.stringify({roomCode,playerId,isHost})); }
-function clearSession(){ localStorage.removeItem(SESSION_KEY); roomCode=null; playerId=null; isHost=false; roomState=null; if(channel) db.removeChannel(channel); channel=null; }
+function clearSession(){ localStorage.removeItem(SESSION_KEY); if(syncTimer){clearInterval(syncTimer);syncTimer=null;} roomCode=null; playerId=null; isHost=false; roomState=null; if(channel && db) db.removeChannel(channel); channel=null; }
+
+// Realtime is the fast path; polling is a fallback for phones/browsers that miss events.
+function startRoomPolling(){
+  if(syncTimer) clearInterval(syncTimer);
+  syncTimer=setInterval(async()=>{
+    if(!db || !roomCode || syncInFlight) return;
+    syncInFlight=true;
+    try{
+      const {data,error}=await db.from("draft_rooms").select("state").eq("code",roomCode).maybeSingle();
+      if(!error && data && data.state && JSON.stringify(data.state)!==JSON.stringify(roomState)){
+        roomState=data.state;
+        render();
+      }
+    }catch(e){ console.warn("Room sync check failed",e); }
+    finally{ syncInFlight=false; }
+  },2000);
+}
 
 function showScreen(id){ screens.forEach(s => $(s).classList.toggle("hidden",s!==id)); }
 function message(id,text){ $(id).textContent=text||""; }
@@ -59,6 +123,7 @@ async function enterRoom(){
   channel=db.channel("draft-"+roomCode).on("postgres_changes",{event:"UPDATE",schema:"public",table:"draft_rooms",filter:`code=eq.${roomCode}`},payload=>{
     roomState=payload.new.state;render();
   }).subscribe();
+  startRoomPolling();
   render();
 }
 function render(){
@@ -85,7 +150,7 @@ function renderGame(){
   $("auction-status").textContent=roomState.status==="auction"?"ТОРГИ ИДУТ":"АУКЦИОН ЗАВЕРШЁН";
   const c=roomState.currentCharacter;
   $("character-card").className="character-card"+(c?"":" empty-character");
-  $("character-card").innerHTML=c?`<img src="${escapeHtml(c.image||"")}" alt="${escapeHtml(c.name)}" onerror="this.style.display='none'"><div class="character-info"><h3>${escapeHtml(c.name)}</h3><p>${escapeHtml(c.anime||"Anime character")}</p></div>`:`<div class="character-placeholder">✦</div><h3>Выбираем персонажа…</h3><p>Создатель комнаты выбирает следующего участника аукциона.</p>`;
+  $("character-card").innerHTML=c?`<img src="${escapeHtml(c.image||"")}" alt="${escapeHtml(c.name)}" onerror="this.style.display='none'"><div class="character-info"><h3>${escapeHtml(c.name)}</h3><p>${escapeHtml(c.anime||"Anime character")}</p></div>`:`<div class="character-placeholder">✦</div><h3>Выбираем персонажа…</h3><p>Следующий персонаж будет выбран случайно.</p>`;
   const myTurn=roomState.currentTurnId===playerId;
   $("turn-notice").textContent=roomState.status==="auction"?(myTurn?"ТВОЙ ХОД — ПОВЫШАЙ СТАВКУ ИЛИ PASS":`Ход игрока ${playerLabel(roomState.currentTurnId)}`):(roomState.status==="between"?"Аукцион завершён. Ждём следующего персонажа.":"");
   $("bid-controls").classList.toggle("hidden",roomState.status!=="auction"||!myTurn);
@@ -95,8 +160,9 @@ function renderGame(){
   $("pass-btn").disabled=!myTurn||roomState.status!=="auction";
   $("team-grid").innerHTML=roomState.players.map(p=>`<div class="team-card"><h4><span>${escapeHtml(p.name)}</span><span>${p.team.length}/5</span></h4>${p.team.map(x=>`<div class="team-slot">${x.image?`<img src="${escapeHtml(x.image)}" alt="">`:""}<div><b>${escapeHtml(x.name)}</b><small>Куплен за $${x.price}</small></div></div>`).join("")}${Array.from({length:slotsLeft(p)},()=>'<div class="slot-empty">＋ Свободный слот</div>').join("")}</div>`).join("");
   if(roomState.status==="between"){
-    $("between-title").textContent=roomState.lastResult?`${roomState.lastResult.name} — ${roomState.lastResult.winnerName}`:"Аукцион завершён";
-    $("between-subtitle").textContent="Найди следующего персонажа для торгов.";
+    $("between-title").textContent=roomState.lastResult?`${roomState.lastResult.name} — ${roomState.lastResult.winnerName}`:"Первый раунд готов";
+    $("between-subtitle").textContent="Нажми кнопку, чтобы случайно открыть следующего персонажа.";
+    $("next-character").textContent=roomState.round===0?"Открыть первого персонажа →":"Следующий случайный персонаж →";
   }
 }
 function renderFinal(){
@@ -113,44 +179,46 @@ async function updateState(state){
 async function action(actionName,amount=null,character=null){
   if(!db||!roomCode)return;
   const {data,error}=await db.rpc("draft_action",{p_code:roomCode,p_player_id:playerId,p_action:actionName,p_amount:amount,p_character:character});
-  if(error){toast(error.message);return;}
-  roomState=data;render();
+  if(error){toast(error.message);return false;}
+  if(character){
+    const seen=[...(data.usedCharacters||[]),{name:character.name,anime:character.anime}];
+    const nextData={...data,usedCharacters:seen};
+    const {error:saveError}=await db.from("draft_rooms").update({state:nextData,updated_at:new Date().toISOString()}).eq("code",roomCode);
+    if(saveError){toast("Раунд начался, но список использованных персонажей не сохранился.");}
+    roomState=nextData;
+  }else roomState=data;
+  render();
+  return true;
 }
 async function startDraft(){
   if(!isHost || roomState?.players?.length!==2){ toast("Сначала дождись второго игрока."); return; }
   if(roomState.status!=="waiting"){ toast("Драфт уже запущен."); return; }
-
-  // Publish the transition to Supabase so BOTH players leave the lobby.
-  const nextState={...roomState,status:"between",currentCharacter:null,currentBid:0,highestBidderId:null,currentTurnId:null,passCount:0,round:0};
+  const nextState={...roomState,status:"between",currentCharacter:null,currentBid:0,highestBidderId:null,currentTurnId:null,passCount:0,round:0,usedCharacters:[]};
   $("start-draft").disabled=true;
   const saved=await updateState(nextState);
   if(!saved){ $("start-draft").disabled=false; return; }
+  toast("Драфт начался! Первый персонаж уже выбирается.");
+  await nextCharacter();
+}
 
-  selectedCharacter=null;
-  $("host-next").classList.remove("hidden");
-  $("between-title").textContent="Выбери первого персонажа";
-  $("between-subtitle").textContent="Найди героя из любого аниме, затем нажми «Следующий аукцион».";
-  $("next-character").disabled=true;
-  searchCharacters("Ichigo").catch(err=>{
-    console.error(err);
-    $("search-results").innerHTML='<div class="message">Поиск временно недоступен. Введи имя персонажа и нажми «Найти».</div>';
-  });
-}
-async function searchCharacters(query){
-  if(!query.trim())return;
-  $("search-results").innerHTML='<div class="message">Ищем персонажей…</div>';
-  try{
-    const res=await fetch(`https://api.jikan.moe/v4/characters?q=${encodeURIComponent(query)}&limit=10`);
-    const json=await res.json();searchResults=(json.data||[]).map(x=>({id:x.mal_id,name:x.name,anime:(x.nicknames||[]).slice(0,2).join(", ")||"Anime character",image:x.images?.webp?.image_url||x.images?.jpg?.image_url||""}));
-    $("search-results").innerHTML=searchResults.length?searchResults.map((c,i)=>`<button class="search-result" data-index="${i}">${c.image?`<img src="${escapeHtml(c.image)}" alt="">`:""}<span><b>${escapeHtml(c.name)}</b><small>${escapeHtml(c.anime)}</small></span></button>`).join(""):'<div class="message">Ничего не найдено. Попробуй другое написание.</div>';
-    document.querySelectorAll(".search-result").forEach(b=>b.addEventListener("click",()=>{selectedCharacter=searchResults[Number(b.dataset.index)];document.querySelectorAll(".search-result").forEach(x=>x.classList.remove("selected"));b.classList.add("selected");$("next-character").disabled=false;}));
-  }catch(e){$("search-results").innerHTML='<div class="message">Не удалось загрузить поиск. Проверь интернет и попробуй ещё раз.</div>';}
-}
 async function nextCharacter(){
-  if(!selectedCharacter)return;
-  await action(roomState.round===0?"start":"next",null,selectedCharacter);
-  selectedCharacter=null;$("next-character").disabled=true;$("search-results").innerHTML="";
+  if(!isHost || !roomState || roomState.status!=="between") return;
+  if(roomState.players.every(p=>(p.team||[]).length>=5)){
+    const finished={...roomState,status:"finished"};
+    await updateState(finished);
+    return;
+  }
+  const picked=pickRandomCharacter();
+  if(!picked){ toast("Персонажи в этом пуле закончились."); return; }
+  const button=$("next-character");
+  button.disabled=true;
+  button.textContent="Выбираем персонажа…";
+  const character={...picked,image:await getCharacterImage(picked)};
+  await action(roomState.round===0?"start":"next",null,character);
+  button.disabled=false;
+  button.textContent="Следующий случайный персонаж →";
 }
+
 function leaveRoom(){
   sessionRestoreCancelled = true;
   // Leave this browser session without changing the other player's game state.
@@ -174,6 +242,7 @@ async function restoreSession(){
   if(sessionRestoreCancelled || localStorage.getItem(SESSION_KEY)!==JSON.stringify(saved)) return;
   roomState=data.state;
   channel=db.channel("draft-"+roomCode).on("postgres_changes",{event:"UPDATE",schema:"public",table:"draft_rooms",filter:`code=eq.${roomCode}`},payload=>{ roomState=payload.new.state; render(); }).subscribe();
+  startRoomPolling();
   render();
 }
 
@@ -184,8 +253,6 @@ $("leave-room").addEventListener("click",leaveRoom);
 $("leave-game-room").addEventListener("click",leaveRoom);
 $("copy-code").addEventListener("click",async()=>{try{await navigator.clipboard.writeText(roomCode);toast("Код скопирован: "+roomCode);}catch(e){toast("Код комнаты: "+roomCode);}});
 $("start-draft").addEventListener("click",startDraft);
-$("search-character").addEventListener("click",()=>searchCharacters($("character-search").value));
-$("character-search").addEventListener("keydown",e=>{if(e.key==="Enter")searchCharacters(e.target.value);});
 $("next-character").addEventListener("click",nextCharacter);
 document.querySelectorAll(".bid-btn").forEach(b=>b.addEventListener("click",()=>action("bid",(roomState.currentBid||0)+Number(b.dataset.step))));
 $("pass-btn").addEventListener("click",()=>action("pass"));

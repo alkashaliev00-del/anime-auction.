@@ -75,3 +75,7 @@ Character search is powered by the public Jikan API. Search by character name (f
 - Character duplicates are not yet blocked automatically.
 - The host is responsible for selecting the next character and ending the draft.
 - For a public production launch, add authenticated player sessions, stricter row-level security, rate limits, duplicate prevention, reconnection handling, and server-side validation.
+
+
+## Random character mode
+The game now uses a built-in pool of 180 characters (30 each) from Naruto, Bleach, One-Punch Man, Jujutsu Kaisen, Demon Slayer, and Attack on Titan. The host reveals one random character at a time; the selected character is saved to the shared room state and excluded from future draws. Character artwork is fetched as an optional enhancement from Jikan; if that image service is unavailable, the round still starts and the character name/anime are shown.
