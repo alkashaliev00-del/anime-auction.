@@ -8,7 +8,7 @@ const db = configured ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON
 const $ = (id) => document.getElementById(id);
 const screens = ["setup-screen","lobby-screen","game-screen","finish-screen"];
 let roomCode = null, playerId = null, isHost = false, roomState = null, channel = null;
-let selectedCharacter = null, searchResults = [], toastTimer = null;
+let selectedCharacter = null, searchResults = [], toastTimer = null, sessionRestoreCancelled = false;
 const SESSION_KEY = "anime-auction-session-v1";
 function saveSession(){ if(roomCode && playerId) localStorage.setItem(SESSION_KEY, JSON.stringify({roomCode,playerId,isHost})); }
 function clearSession(){ localStorage.removeItem(SESSION_KEY); roomCode=null; playerId=null; isHost=false; roomState=null; if(channel) db.removeChannel(channel); channel=null; }
@@ -45,7 +45,7 @@ async function joinRoom(){
   if(data.state.players.length>=2){message("setup-message","В этой комнате уже два игрока.");return;}
   if(data.state.status!=="waiting"){message("setup-message","Эта игра уже началась.");return;}
   playerId=crypto.randomUUID();isHost=false;roomCode=code;
-  const state={...data.state,players:[...data.state.players,{id:playerId,name:$("player-name").value.trim()||"Player 2",budget:20,team:[]}],status:"between"};
+  const state={...data.state,players:[...data.state.players,{id:playerId,name:$("player-name").value.trim()||"Player 2",budget:20,team:[]}],status:"waiting"};
   const {error:updateError}=await db.from("draft_rooms").update({state}).eq("code",code);
   if(updateError){message("setup-message","Не удалось войти: "+updateError.message);return;}
   roomState=state;saveSession();await enterRoom();
@@ -64,7 +64,7 @@ async function enterRoom(){
 function render(){
   if(!roomState)return;
   $("lobby-code").textContent=roomCode||"------";$("game-code").textContent=roomCode||"------";
-  if(roomState.status==="waiting"||roomState.status==="between"&&!roomState.currentCharacter&&roomState.round===0){
+  if(roomState.status==="waiting"){
     showScreen("lobby-screen");
     $("lobby-player-one").textContent=roomState.players[0]?.name||"Player 1";
     $("lobby-player-two").textContent=roomState.players[1]?.name||"Ожидаем друга…";
@@ -104,9 +104,11 @@ function renderFinal(){
   $("final-teams").innerHTML=roomState.players.map(p=>`<div class="final-team"><h3>${escapeHtml(p.name)} · ${p.team.length}/5 · остаток $${p.budget}</h3>${p.team.map(x=>`<div class="team-slot">${x.image?`<img src="${escapeHtml(x.image)}" alt="">`:""}<div><b>${escapeHtml(x.name)}</b><small>$${x.price}</small></div></div>`).join("")}</div>`).join("");
 }
 async function updateState(state){
-  const {error}=await db.from("draft_rooms").update({state}).eq("code",roomCode);
-  if(error)toast("Ошибка синхронизации: "+error.message);
-  else roomState=state;
+  const {error}=await db.from("draft_rooms").update({state,updated_at:new Date().toISOString()}).eq("code",roomCode);
+  if(error){toast("Ошибка синхронизации: "+error.message);return false;}
+  roomState=state;
+  render();
+  return true;
 }
 async function action(actionName,amount=null,character=null){
   if(!db||!roomCode)return;
@@ -116,10 +118,15 @@ async function action(actionName,amount=null,character=null){
 }
 async function startDraft(){
   if(!isHost || roomState?.players?.length!==2){ toast("Сначала дождись второго игрока."); return; }
-  // Show the draft screen immediately; the external character API may be slow or rate-limited.
+  if(roomState.status!=="waiting"){ toast("Драфт уже запущен."); return; }
+
+  // Publish the transition to Supabase so BOTH players leave the lobby.
+  const nextState={...roomState,status:"between",currentCharacter:null,currentBid:0,highestBidderId:null,currentTurnId:null,passCount:0,round:0};
+  $("start-draft").disabled=true;
+  const saved=await updateState(nextState);
+  if(!saved){ $("start-draft").disabled=false; return; }
+
   selectedCharacter=null;
-  showScreen("game-screen");
-  renderGame();
   $("host-next").classList.remove("hidden");
   $("between-title").textContent="Выбери первого персонажа";
   $("between-subtitle").textContent="Найди героя из любого аниме, затем нажми «Следующий аукцион».";
@@ -145,6 +152,7 @@ async function nextCharacter(){
   selectedCharacter=null;$("next-character").disabled=true;$("search-results").innerHTML="";
 }
 function leaveRoom(){
+  sessionRestoreCancelled = true;
   // Leave this browser session without changing the other player's game state.
   // The room remains in Supabase; the player can create or join another room.
   clearSession();
@@ -163,6 +171,7 @@ async function restoreSession(){
   roomCode=saved.roomCode; playerId=saved.playerId; isHost=!!saved.isHost;
   const {data,error}=await db.from("draft_rooms").select("state").eq("code",roomCode).maybeSingle();
   if(error || !data){ clearSession(); return; }
+  if(sessionRestoreCancelled || localStorage.getItem(SESSION_KEY)!==JSON.stringify(saved)) return;
   roomState=data.state;
   channel=db.channel("draft-"+roomCode).on("postgres_changes",{event:"UPDATE",schema:"public",table:"draft_rooms",filter:`code=eq.${roomCode}`},payload=>{ roomState=payload.new.state; render(); }).subscribe();
   render();

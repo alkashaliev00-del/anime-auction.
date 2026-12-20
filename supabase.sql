@@ -51,6 +51,7 @@ declare
   winner_name text;
   char_name text;
   team jsonb;
+  i integer;
 begin
   select * into r from public.draft_rooms where code = upper(p_code) for update;
   if not found then raise exception 'Комната не найдена'; end if;
