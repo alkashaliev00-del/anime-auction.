@@ -64,7 +64,7 @@ async function enterRoom(){
 function render(){
   if(!roomState)return;
   $("lobby-code").textContent=roomCode||"------";$("game-code").textContent=roomCode||"------";
-  if(roomState.status==="waiting"||(roomState.status==="between"&&!roomState.currentCharacter&&roomState.round===0&&!roomState.draftStarted)){
+  if(roomState.status==="waiting"||roomState.status==="between"&&!roomState.currentCharacter&&roomState.round===0){
     showScreen("lobby-screen");
     $("lobby-player-one").textContent=roomState.players[0]?.name||"Player 1";
     $("lobby-player-two").textContent=roomState.players[1]?.name||"Ожидаем друга…";
@@ -116,16 +116,18 @@ async function action(actionName,amount=null,character=null){
 }
 async function startDraft(){
   if(!isHost || roomState?.players?.length!==2){ toast("Сначала дождись второго игрока."); return; }
-  // Persist the transition so both players leave the lobby together.
-  const nextState={...roomState,draftStarted:true};
-  await updateState(nextState);
-  render();
+  // Show the draft screen immediately; the external character API may be slow or rate-limited.
   selectedCharacter=null;
+  showScreen("game-screen");
+  renderGame();
   $("host-next").classList.remove("hidden");
   $("between-title").textContent="Выбери первого персонажа";
   $("between-subtitle").textContent="Найди героя из любого аниме, затем нажми «Следующий аукцион».";
   $("next-character").disabled=true;
-  $("search-results").innerHTML='<div class="message">Введи имя персонажа и нажми поиск.</div>';
+  searchCharacters("Ichigo").catch(err=>{
+    console.error(err);
+    $("search-results").innerHTML='<div class="message">Поиск временно недоступен. Введи имя персонажа и нажми «Найти».</div>';
+  });
 }
 async function searchCharacters(query){
   if(!query.trim())return;
@@ -142,6 +144,18 @@ async function nextCharacter(){
   await action(roomState.round===0?"start":"next",null,selectedCharacter);
   selectedCharacter=null;$("next-character").disabled=true;$("search-results").innerHTML="";
 }
+function leaveRoom(){
+  // Leave this browser session without changing the other player's game state.
+  // The room remains in Supabase; the player can create or join another room.
+  clearSession();
+  selectedCharacter=null;
+  searchResults=[];
+  showScreen("setup-screen");
+  message("setup-message", "Ты вышел из комнаты. Можешь создать новую или присоединиться по коду.");
+  $("room-code").value="";
+  toast("Ты вышел из комнаты");
+}
+
 async function restoreSession(){
   let saved;
   try { saved=JSON.parse(localStorage.getItem(SESSION_KEY)||"null"); } catch(e) { saved=null; }
@@ -157,6 +171,8 @@ async function restoreSession(){
 $("create-room").addEventListener("click",createRoom);
 $("join-room").addEventListener("click",joinRoom);
 $("room-code").addEventListener("input",e=>e.target.value=e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,""));
+$("leave-room").addEventListener("click",leaveRoom);
+$("leave-game-room").addEventListener("click",leaveRoom);
 $("copy-code").addEventListener("click",async()=>{try{await navigator.clipboard.writeText(roomCode);toast("Код скопирован: "+roomCode);}catch(e){toast("Код комнаты: "+roomCode);}});
 $("start-draft").addEventListener("click",startDraft);
 $("search-character").addEventListener("click",()=>searchCharacters($("character-search").value));
