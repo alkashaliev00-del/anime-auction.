@@ -64,7 +64,7 @@ async function enterRoom(){
 function render(){
   if(!roomState)return;
   $("lobby-code").textContent=roomCode||"------";$("game-code").textContent=roomCode||"------";
-  if(roomState.status==="waiting"||roomState.status==="between"&&!roomState.currentCharacter&&roomState.round===0){
+  if(roomState.status==="waiting"||(roomState.status==="between"&&!roomState.currentCharacter&&roomState.round===0&&!roomState.draftStarted)){
     showScreen("lobby-screen");
     $("lobby-player-one").textContent=roomState.players[0]?.name||"Player 1";
     $("lobby-player-two").textContent=roomState.players[1]?.name||"Ожидаем друга…";
@@ -116,18 +116,16 @@ async function action(actionName,amount=null,character=null){
 }
 async function startDraft(){
   if(!isHost || roomState?.players?.length!==2){ toast("Сначала дождись второго игрока."); return; }
-  // Show the draft screen immediately; the external character API may be slow or rate-limited.
+  // Persist the transition so both players leave the lobby together.
+  const nextState={...roomState,draftStarted:true};
+  await updateState(nextState);
+  render();
   selectedCharacter=null;
-  showScreen("game-screen");
-  renderGame();
   $("host-next").classList.remove("hidden");
   $("between-title").textContent="Выбери первого персонажа";
   $("between-subtitle").textContent="Найди героя из любого аниме, затем нажми «Следующий аукцион».";
   $("next-character").disabled=true;
-  searchCharacters("Ichigo").catch(err=>{
-    console.error(err);
-    $("search-results").innerHTML='<div class="message">Поиск временно недоступен. Введи имя персонажа и нажми «Найти».</div>';
-  });
+  $("search-results").innerHTML='<div class="message">Введи имя персонажа и нажми поиск.</div>';
 }
 async function searchCharacters(query){
   if(!query.trim())return;
