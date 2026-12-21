@@ -48,7 +48,6 @@ const SUPERPOWER_POOL = [
   {name:"Сверхчувства",emoji:"👁️",category:"Восприятие",description:"Обладает невероятным зрением, слухом и реакцией."},
   {name:"Водное дыхание",emoji:"🌊",category:"Выживание",description:"Может дышать и свободно двигаться под водой."},
   {name:"Энергетический щит",emoji:"🔰",category:"Защита",description:"Создаёт защитные энергетические барьеры."},
-  {name:"Поглощение энергии",emoji:"🔋",category:"Энергия",description:"Поглощает чужую энергию и использует её."},
   {name:"Управление растениями",emoji:"🌿",category:"Стихия",description:"Оживляет растения и управляет ими."},
   {name:"Звуковая волна",emoji:"🔊",category:"Атака",description:"Создаёт мощные звуковые импульсы."},
   {name:"Изменение размера",emoji:"📏",category:"Тело",description:"Может становиться огромным или крошечным."},
@@ -71,39 +70,56 @@ function pickRandomCharacter(){
   return available[Math.floor(Math.random()*available.length)];
 }
 
+const IMAGE_NAME_ALIASES = {
+  "Kaname Tosen": ["Kaname Tousen", "Tousen Kaname", "Kaname Tōsen"]
+};
+function normalizeCharacterName(value){
+  return String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"");
+}
 async function getCharacterImage(character){
-  const cacheKey="anime-auction-image-v2:"+character.anime+":"+character.name;
+  // Versioned key intentionally invalidates older potentially mismatched cached portraits.
+  const cacheKey="anime-auction-image-v3:"+character.anime+":"+character.name;
   try{ const cached=localStorage.getItem(cacheKey); if(cached) return cached; }catch(e){}
-  // Try AniList first, then Jikan as a fallback. Artwork lookup never blocks the auction.
-  const query=`query ($search: String) { Character(search: $search) { name { full } image { large } } }`;
-  try{
-    const controller=new AbortController();
-    const timer=setTimeout(()=>controller.abort(),7000);
+  const aliases=[character.name,...(IMAGE_NAME_ALIASES[character.name]||[])];
+  const wanted=new Set(aliases.map(normalizeCharacterName));
+  // Accept an image only when the returned character name exactly matches this character or a known alias.
+  for(const searchName of aliases){
     try{
-      const res=await fetch("https://graphql.anilist.co",{
-        method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},
-        body:JSON.stringify({query,variables:{search:character.name}}),signal:controller.signal
-      });
-      if(res.ok){ const json=await res.json(); const image=json?.data?.Character?.image?.large||""; if(image){try{localStorage.setItem(cacheKey,image);}catch(e){} return image;} }
-    }finally{clearTimeout(timer);}
-  }catch(e){ console.warn("AniList image lookup failed",e); }
-  try{
-    const controller=new AbortController();
-    const timer=setTimeout(()=>controller.abort(),7000);
+      const query=`query ($search: String) { Character(search: $search) { name { full } image { large } } }`;
+      const controller=new AbortController();
+      const timer=setTimeout(()=>controller.abort(),7000);
+      try{
+        const res=await fetch("https://graphql.anilist.co",{
+          method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},
+          body:JSON.stringify({query,variables:{search:searchName}}),signal:controller.signal
+        });
+        if(res.ok){
+          const json=await res.json();
+          const returnedName=json?.data?.Character?.name?.full||"";
+          const image=json?.data?.Character?.image?.large||"";
+          if(image && wanted.has(normalizeCharacterName(returnedName))){try{localStorage.setItem(cacheKey,image);}catch(e){} return image;}
+        }
+      }finally{clearTimeout(timer);}
+    }catch(e){ console.warn("AniList exact image lookup failed",e); }
+  }
+  for(const searchName of aliases){
     try{
-      const url=`https://api.jikan.moe/v4/characters?q=${encodeURIComponent(character.name)}&limit=5`;
-      const res=await fetch(url,{signal:controller.signal});
-      if(res.ok){
-        const json=await res.json();
-        const rows=json?.data||[];
-        const norm=x=>String(x||"").toLowerCase().replace(/[^a-z0-9]/g,"");
-        const wanted=norm(character.name);
-        const exact=rows.find(x=>norm(x.name)===wanted)||rows.find(x=>norm(x.name).includes(wanted)||wanted.includes(norm(x.name)));
-        const image=exact?.images?.webp?.image_url||exact?.images?.jpg?.image_url||"";
-        if(image){try{localStorage.setItem(cacheKey,image);}catch(e){} return image;}
-      }
-    }finally{clearTimeout(timer);}
-  }catch(e){ console.warn("Jikan image lookup failed",e); }
+      const controller=new AbortController();
+      const timer=setTimeout(()=>controller.abort(),7000);
+      try{
+        const url=`https://api.jikan.moe/v4/characters?q=${encodeURIComponent(searchName)}&limit=10`;
+        const res=await fetch(url,{signal:controller.signal});
+        if(res.ok){
+          const json=await res.json();
+          const rows=json?.data||[];
+          const exact=rows.find(x=>wanted.has(normalizeCharacterName(x.name)));
+          const image=exact?.images?.webp?.image_url||exact?.images?.jpg?.image_url||"";
+          if(image){try{localStorage.setItem(cacheKey,image);}catch(e){} return image;}
+        }
+      }finally{clearTimeout(timer);}
+    }catch(e){ console.warn("Jikan exact image lookup failed",e); }
+  }
+  // Better to show the placeholder than display artwork belonging to a different character.
   return "";
 }
 
