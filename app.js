@@ -13,7 +13,7 @@ let selectedMode = "anime";
 let syncTimer = null, syncInFlight = false;
 const SESSION_KEY = "anime-auction-session-v1";
 
-// Curated random pool: Naruto (30), Bleach (29), Jujutsu Kaisen (30), Saitama only, and Levi Ackerman only. Demon Slayer is excluded.
+// Curated random pool: Naruto (30), Bleach (29), Saitama, and Levi Ackerman. Jujutsu Kaisen and Demon Slayer are excluded.
 const CHARACTER_POOL = [
   ...[
     "Naruto Uzumaki","Sasuke Uchiha","Sakura Haruno","Kakashi Hatake","Itachi Uchiha","Madara Uchiha","Obito Uchiha","Minato Namikaze","Hashirama Senju","Tobirama Senju","Pain (Nagato)","Konan","Jiraiya","Orochimaru","Tsunade","Gaara","Rock Lee","Might Guy","Shikamaru Nara","Hinata Hyuga","Neji Hyuga","Killer B","Kaguya Otsutsuki","Kisame Hoshigaki","Deidara","Sasori","Hidan","Kakuzu","Shisui Uchiha","Kabuto Yakushi"
@@ -21,9 +21,6 @@ const CHARACTER_POOL = [
   ...[
     "Ichigo Kurosaki","Sosuke Aizen","Ulquiorra Cifer","Yhwach","Kenpachi Zaraki","Byakuya Kuchiki","Toshiro Hitsugaya","Rukia Kuchiki","Kisuke Urahara","Yoruichi Shihouin","Shunsui Kyoraku","Genryusai Yamamoto","Grimmjow Jaegerjaquez","Coyote Starrk","Baraggan Louisenbairn","Nelliel Tu Odelschwanck","Orihime Inoue","Uryu Ishida","Renji Abarai","Mayuri Kurotsuchi","Gin Ichimaru","Kaname Tosen","Isshin Kurosaki","Retsu Unohana","Jugram Haschwalth","Bambietta Basterbine","Askin Nakk Le Vaar","Gerard Valkyrie","Shinji Hirako"
   ].map(name=>({name,anime:"Bleach"})),
-  ...[
-    "Yuji Itadori","Satoru Gojo","Ryomen Sukuna","Megumi Fushiguro","Nobara Kugisaki","Yuta Okkotsu","Maki Zenin","Toji Fushiguro","Suguru Geto","Kento Nanami","Aoi Todo","Mahito","Choso","Jogo","Hanami","Dagon","Toge Inumaki","Panda","Kinji Hakari","Hiromi Higuruma","Yuki Tsukumo","Uraume","Mai Zenin","Mei Mei","Kokichi Muta","Naoya Zenin","Rika Orimoto","Atsuya Kusakabe","Takuma Ino","Junpei Yoshino"
-  ].map(name=>({name,anime:"Jujutsu Kaisen"})),
   {name:"Saitama",anime:"One-Punch Man"},
   {name:"Levi Ackerman",anime:"Attack on Titan"}
 ];
@@ -329,10 +326,25 @@ async function restoreSession(){
   render();
 }
 
-document.querySelectorAll(".mode-option").forEach(button=>button.addEventListener("click",()=>{
+function selectDraftMode(button){
+  if(!button || !button.dataset.mode) return;
   selectedMode=button.dataset.mode;
-  document.querySelectorAll(".mode-option").forEach(x=>x.classList.toggle("selected",x===button));
-}));
+  document.querySelectorAll(".mode-option").forEach(option=>{
+    const active=option===button;
+    option.classList.toggle("selected",active);
+    option.setAttribute("aria-pressed",active?"true":"false");
+  });
+}
+// Delegated click handling is more reliable on mobile Safari than relying on text selection/tap defaults.
+$("mode-picker").addEventListener("click",event=>{
+  const button=event.target.closest(".mode-option");
+  if(button) selectDraftMode(button);
+});
+$("mode-picker").addEventListener("keydown",event=>{
+  if(event.key!=="Enter" && event.key!==" ") return;
+  const button=event.target.closest(".mode-option");
+  if(button){event.preventDefault();selectDraftMode(button);}
+});
 $("create-room").addEventListener("click",createRoom);
 $("join-room").addEventListener("click",joinRoom);
 $("room-code").addEventListener("input",e=>e.target.value=e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,""));
