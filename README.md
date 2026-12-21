@@ -13,7 +13,7 @@ A mobile-first, two-player auction draft with Anime Draft and Superhero Draft mo
 - Character artwork lookup via AniList GraphQL; images are optional and cached per device, then saved to the room state by the host.
 - Live updates between both phones.
 - Final team screen.
-- Superhero Draft: a separate mode with 35 randomly revealed superpowers, the same $20 budget, five slots per player, and a final showcase of the abilities each player bought. No automatic winner or battle simulation.
+- Superhero Draft: a separate mode with 33 randomly revealed superpowers, the same $20 budget, five slots per player, and a final showcase of the abilities each player bought. No automatic winner or battle simulation.
 
 ## Important
 
@@ -94,4 +94,4 @@ If you already created the `draft_rooms` table and `draft_action` function, run 
 
 ## Superhero Draft
 
-Choose Superhero Draft when creating a new room. Each player starts with $20 and five ability slots. The host reveals one random ability per round from a pool of 35 original generic superpowers. Players bid using the same auction rules as Anime Draft. The final screen shows each player’s superhero concept and all five acquired abilities. There is no automated strength ranking, canonical power comparison, or battle simulation.
+Choose Superhero Draft when creating a new room. Each player starts with $20 and five ability slots. The host reveals one random ability per round from a pool of 33 original generic superpowers. Players bid using the same auction rules as Anime Draft. The final screen shows each player’s superhero concept and all five acquired abilities. There is no automated strength ranking, canonical power comparison, or battle simulation.

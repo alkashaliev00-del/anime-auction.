@@ -59,9 +59,7 @@ const SUPERPOWER_POOL = [
   {name:"Адаптация",emoji:"🧩",category:"Выживание",description:"Постепенно приспосабливается к любой среде."},
   {name:"Копирование способностей",emoji:"🪞",category:"Особая",description:"Временно повторяет способность другого."},
   {name:"Управление погодой",emoji:"🌪️",category:"Стихия",description:"Вызывает ветер, штормы и грозы."},
-  {name:"Сверхпрыжок",emoji:"🦘",category:"Мобильность",description:"Прыгает на огромные расстояния и высоту."},
-  {name:"Манипуляция удачей",emoji:"🍀",category:"Особая",description:"Может влиять на вероятность событий."},
-  {name:"Астральная проекция",emoji:"✨",category:"Разум",description:"Может отделять сознание от физического тела."}
+  {name:"Сверхпрыжок",emoji:"🦘",category:"Мобильность",description:"Прыгает на огромные расстояния и высоту."}
 ];
 function getSuperpower(name){ return SUPERPOWER_POOL.find(x=>x.name===name) || {name,emoji:"✨",category:"Способность",description:"Особая способность супергероя."}; }
 
