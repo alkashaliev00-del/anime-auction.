@@ -12,7 +12,7 @@ let selectedCharacter = null, searchResults = [], toastTimer = null, sessionRest
 let syncTimer = null, syncInFlight = false;
 const SESSION_KEY = "anime-auction-session-v1";
 
-// Curated random pool: 30 recognizable characters from each of the six selected anime.
+// Curated random pool: Naruto (30), Bleach (29), Jujutsu Kaisen (30), Saitama only, and Levi Ackerman only. Demon Slayer is excluded.
 const CHARACTER_POOL = [
   ...[
     "Naruto Uzumaki","Sasuke Uchiha","Sakura Haruno","Kakashi Hatake","Itachi Uchiha","Madara Uchiha","Obito Uchiha","Minato Namikaze","Hashirama Senju","Tobirama Senju","Pain (Nagato)","Konan","Jiraiya","Orochimaru","Tsunade","Gaara","Rock Lee","Might Guy","Shikamaru Nara","Hinata Hyuga","Neji Hyuga","Killer B","Kaguya Otsutsuki","Kisame Hoshigaki","Deidara","Sasori","Hidan","Kakuzu","Shisui Uchiha","Kabuto Yakushi"

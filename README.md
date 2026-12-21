@@ -83,7 +83,7 @@ Character search is powered by the public Jikan API. Search by character name (f
 
 
 ## Random character mode
-The game now uses a built-in pool of 180 characters (30 each) from Naruto, Bleach, One-Punch Man, Jujutsu Kaisen, Demon Slayer, and Attack on Titan. The host reveals one random character at a time; the selected character is saved to the shared room state and excluded from future draws. Character artwork is fetched as an optional enhancement from Jikan; if that image service is unavailable, the round still starts and the character name/anime are shown.
+The game uses a built-in pool of 91 characters: 30 Naruto characters, 29 Bleach characters, 30 Jujutsu Kaisen characters, Saitama (One-Punch Man), and Levi Ackerman (Attack on Titan). Demon Slayer is excluded completely. No other One-Punch Man or Attack on Titan characters are included. The host reveals one random character at a time; the selected character is saved to the shared room state and excluded from future draws. Character artwork lookup is optional; if image services are unavailable, the round still starts and the character name/anime are shown.
 
 
 ## Updating an existing project
