@@ -21,17 +21,10 @@ const CHARACTER_POOL = [
     "Ichigo Kurosaki","Sosuke Aizen","Ulquiorra Cifer","Yhwach","Kenpachi Zaraki","Byakuya Kuchiki","Toshiro Hitsugaya","Rukia Kuchiki","Kisuke Urahara","Yoruichi Shihouin","Shunsui Kyoraku","Genryusai Yamamoto","Grimmjow Jaegerjaquez","Coyote Starrk","Baraggan Louisenbairn","Nelliel Tu Odelschwanck","Orihime Inoue","Uryu Ishida","Renji Abarai","Mayuri Kurotsuchi","Gin Ichimaru","Kaname Tosen","Isshin Kurosaki","Retsu Unohana","Jugram Haschwalth","Bambietta Basterbine","Askin Nakk Le Vaar","Gerard Valkyrie","Shinji Hirako"
   ].map(name=>({name,anime:"Bleach"})),
   ...[
-    "Saitama","Genos","Garou","Boros","Tatsumaki","Fubuki","King","Bang","Atomic Samurai","Mumen Rider","Speed-o'-Sound Sonic","Lord Boros","Blast","Metal Bat","Watchdog Man","Child Emperor","Drive Knight","Flashy Flash","Puri-Puri Prisoner","Tanktop Master","Silver Fang","Psykos","Orochi","Evil Natural Water","Homeless Emperor","Black Sperm","Gouketsu","Suiryu","Mosquito Girl","Deep Sea King"
-  ].map(name=>({name,anime:"One-Punch Man"})),
-  ...[
     "Yuji Itadori","Satoru Gojo","Ryomen Sukuna","Megumi Fushiguro","Nobara Kugisaki","Yuta Okkotsu","Maki Zenin","Toji Fushiguro","Suguru Geto","Kento Nanami","Aoi Todo","Mahito","Choso","Jogo","Hanami","Dagon","Toge Inumaki","Panda","Kinji Hakari","Hiromi Higuruma","Yuki Tsukumo","Uraume","Mai Zenin","Mei Mei","Kokichi Muta","Naoya Zenin","Rika Orimoto","Atsuya Kusakabe","Takuma Ino","Junpei Yoshino"
   ].map(name=>({name,anime:"Jujutsu Kaisen"})),
-  ...[
-    "Tanjiro Kamado","Nezuko Kamado","Zenitsu Agatsuma","Inosuke Hashibira","Giyu Tomioka","Kyojuro Rengoku","Tengen Uzui","Shinobu Kocho","Mitsuri Kanroji","Muichiro Tokito","Sanemi Shinazugawa","Gyomei Himejima","Obanai Iguro","Muzan Kibutsuji","Kokushibo","Doma","Akaza","Rui","Daki","Gyutaro","Enmu","Kanao Tsuyuri","Genya Shinazugawa","Kanae Kocho","Sabito","Makomo","Hotaru Haganezuka","Tamayo","Yushiro","Kaigaku"
-  ].map(name=>({name,anime:"Demon Slayer"})),
-  ...[
-    "Eren Yeager","Mikasa Ackerman","Levi Ackerman","Armin Arlert","Erwin Smith","Reiner Braun","Annie Leonhart","Bertholdt Hoover","Zeke Yeager","Jean Kirstein","Connie Springer","Sasha Blouse","Hange Zoe","Historia Reiss","Ymir","Kenny Ackerman","Pieck Finger","Porco Galliard","Falco Grice","Gabi Braun","Floch Forster","Grisha Yeager","Carla Yeager","Frieda Reiss","Rod Reiss","Marcel Galliard","Willy Tybur","Yelena","Onyankopon","Keith Shadis"
-  ].map(name=>({name,anime:"Attack on Titan"}))
+  {name:"Saitama",anime:"One-Punch Man"},
+  {name:"Levi Ackerman",anime:"Attack on Titan"}
 ];
 
 function pickRandomCharacter(){
@@ -42,33 +35,39 @@ function pickRandomCharacter(){
 }
 
 async function getCharacterImage(character){
-  // Jikan's public API is no longer a dependable source. Use AniList GraphQL instead.
-  // Cache successful URLs locally; the host then stores the URL in Supabase for both players.
-  const cacheKey="anime-auction-image-v1:"+character.name;
-  try{
-    const cached=localStorage.getItem(cacheKey);
-    if(cached) return cached;
-  }catch(e){}
-  const controller=new AbortController();
-  const timer=setTimeout(()=>controller.abort(),9000);
+  const cacheKey="anime-auction-image-v2:"+character.anime+":"+character.name;
+  try{ const cached=localStorage.getItem(cacheKey); if(cached) return cached; }catch(e){}
+  // Try AniList first, then Jikan as a fallback. Artwork lookup never blocks the auction.
   const query=`query ($search: String) { Character(search: $search) { name { full } image { large } } }`;
   try{
-    const res=await fetch("https://graphql.anilist.co",{
-      method:"POST",
-      headers:{"Content-Type":"application/json","Accept":"application/json"},
-      body:JSON.stringify({query,variables:{search:character.name}}),
-      signal:controller.signal
-    });
-    if(!res.ok) return "";
-    const json=await res.json();
-    const result=json?.data?.Character;
-    const image=result?.image?.large || "";
-    if(image){ try{localStorage.setItem(cacheKey,image);}catch(e){} }
-    return image;
-  }catch(e){
-    console.warn("Character artwork lookup failed:",character.name,e);
-    return "";
-  }finally{clearTimeout(timer);}
+    const controller=new AbortController();
+    const timer=setTimeout(()=>controller.abort(),7000);
+    try{
+      const res=await fetch("https://graphql.anilist.co",{
+        method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},
+        body:JSON.stringify({query,variables:{search:character.name}}),signal:controller.signal
+      });
+      if(res.ok){ const json=await res.json(); const image=json?.data?.Character?.image?.large||""; if(image){try{localStorage.setItem(cacheKey,image);}catch(e){} return image;} }
+    }finally{clearTimeout(timer);}
+  }catch(e){ console.warn("AniList image lookup failed",e); }
+  try{
+    const controller=new AbortController();
+    const timer=setTimeout(()=>controller.abort(),7000);
+    try{
+      const url=`https://api.jikan.moe/v4/characters?q=${encodeURIComponent(character.name)}&limit=5`;
+      const res=await fetch(url,{signal:controller.signal});
+      if(res.ok){
+        const json=await res.json();
+        const rows=json?.data||[];
+        const norm=x=>String(x||"").toLowerCase().replace(/[^a-z0-9]/g,"");
+        const wanted=norm(character.name);
+        const exact=rows.find(x=>norm(x.name)===wanted)||rows.find(x=>norm(x.name).includes(wanted)||wanted.includes(norm(x.name)));
+        const image=exact?.images?.webp?.image_url||exact?.images?.jpg?.image_url||"";
+        if(image){try{localStorage.setItem(cacheKey,image);}catch(e){} return image;}
+      }
+    }finally{clearTimeout(timer);}
+  }catch(e){ console.warn("Jikan image lookup failed",e); }
+  return "";
 }
 
 function saveSession(){ if(roomCode && playerId) localStorage.setItem(SESSION_KEY, JSON.stringify({roomCode,playerId,isHost})); }
@@ -229,8 +228,12 @@ async function nextCharacter(){
     const roundAtRequest=roomState.round;
     getCharacterImage(picked).then(async imageUrl=>{
       if(!imageUrl || roomCode!==roomAtRequest || !roomState || roomState.round!==roundAtRequest || roomState.status!=="auction") return;
-      const {data,error}=await db.rpc("set_current_character_image",{p_code:roomAtRequest,p_name:picked.name,p_anime:picked.anime,p_image:imageUrl});
-      if(!error && data){ roomState=data; render(); }
+      const latest=roomState;
+      if(latest.currentCharacter?.name!==picked.name || latest.currentCharacter?.anime!==picked.anime) return;
+      const patched={...latest,currentCharacter:{...latest.currentCharacter,image:imageUrl}};
+      const {error}=await db.from("draft_rooms").update({state:patched,updated_at:new Date().toISOString()}).eq("code",roomAtRequest);
+      if(!error && roomCode===roomAtRequest){ roomState=patched; render(); }
+      else if(error) console.warn("Could not save character artwork",error);
     });
   }
   button.disabled=false;
