@@ -12,3 +12,34 @@ button,input{font:inherit}button{cursor:pointer;border:0}button:disabled{opacity
 .final-teams{display:grid;gap:12px;margin:22px 0}.final-team{background:#191c2b;border:1px solid var(--line);border-radius:14px;padding:13px}.final-team h3{margin:0 0 10px;font-size:13px}.final-team .team-slot{min-height:50px}.finish-panel h3{font-size:17px;margin:0 0 7px}.finish-panel p{font-size:11px;line-height:1.7;color:var(--muted);margin:0}.footer{padding:24px 0 10px;text-align:center;color:#686d82;font-size:8px;letter-spacing:1.4px}.footer span{display:block;margin-top:5px;font-size:7px;color:#454a5e}
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translate(-50%,20px);opacity:0;pointer-events:none;background:#29243c;border:1px solid #a68bff66;color:#fff;padding:11px 16px;border-radius:10px;font-size:11px;transition:.25s;max-width:90vw;text-align:center;z-index:10}.toast.show{opacity:1;transform:translate(-50%,0)}
 @media(min-width:600px){.app-shell{padding-top:8px}.screen{padding-top:35px}.hero{padding-top:35px}.character-card img{height:290px}}
+
+/* Mode selection and Superhero Draft */
+.mode-label{margin-top:19px}
+.mode-picker{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:9px 0 5px}
+.mode-option{min-height:112px;padding:12px 9px;border-radius:13px;background:#10121e;border:1px solid #343951;color:var(--text);display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:4px}
+.mode-option.selected{border-color:var(--purple);background:linear-gradient(145deg,#30264b,#1b1b2c);box-shadow:0 0 0 1px #9b7cff33}
+.mode-emoji{font-size:24px;margin-bottom:3px}
+.mode-option b{font-size:11px}
+.mode-option small,.mode-caption{font-size:9px;color:var(--muted);margin:0;line-height:1.5}
+.mode-caption{margin-top:4px;font-weight:700;color:#b8a9e9}
+.power-card-art{min-height:155px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:radial-gradient(circle at 50% 45%,#9b7cff55,transparent 48%),linear-gradient(135deg,#25213e,#141827);border-radius:13px 13px 0 0}
+.power-card-art span{font-size:76px;line-height:1.2;filter:drop-shadow(0 8px 16px #0008)}
+.power-card-art small{font-size:9px;text-transform:uppercase;letter-spacing:2px;color:#c9baff;font-weight:800}
+.power-card-copy{padding:13px 14px 16px;text-align:center}
+.power-card-copy h3{font-size:20px;margin:0 0 5px}
+.power-card-copy p{font-size:11px;line-height:1.6;color:var(--muted);margin:0 auto;max-width:310px}
+.mini-power-icon{width:29px;height:34px;display:grid;place-items:center;background:#9b7cff18;border:1px solid #9b7cff35;border-radius:7px;font-size:19px;flex:none}
+.hero-final-team{overflow:hidden}
+.hero-final-art{position:relative;min-height:190px;margin:0 -13px 12px;display:flex;align-items:center;justify-content:center;gap:14px;background:radial-gradient(ellipse at 50% 65%,#9b7cff44,transparent 55%),linear-gradient(135deg,#20233b,#171827)}
+.hero-manikin{width:108px;height:155px;display:flex;align-items:center;justify-content:center;color:#d8d2ff;filter:drop-shadow(0 8px 15px #0008)}
+.hero-manikin svg{width:100%;height:100%;fill:currentColor;stroke:currentColor;stroke-width:0;overflow:visible}
+.hero-manikin svg path:nth-of-type(2){stroke-width:12}
+.hero-power-cloud{display:flex;flex-direction:column;gap:8px}
+.hero-power-cloud span{width:38px;height:38px;display:grid;place-items:center;border-radius:12px;background:#ffffff12;border:1px solid #ffffff25;font-size:21px}
+.hero-power-list{display:grid;gap:2px}
+.hero-power-row{display:grid;grid-template-columns:30px 1fr auto;align-items:center;gap:9px;padding:10px 0;border-top:1px solid #ffffff12}
+.hero-power-row>span{font-size:21px;text-align:center}
+.hero-power-row b{display:block;font-size:10px}
+.hero-power-row small{display:block;font-size:8px;line-height:1.45;color:var(--muted);margin-top:3px}
+.hero-power-row strong{font-size:10px;color:var(--gold)}
+@media(max-width:360px){.mode-option{padding:10px 7px}.hero-final-art{min-height:160px}.hero-manikin{width:82px}}

@@ -1,6 +1,6 @@
 # Anime Auction Draft — Mobile Edition
 
-A mobile-first, two-player anime character auction draft. Players can join from different countries using a six-character room code. Live room state is synchronized through Supabase Realtime.
+A mobile-first, two-player auction draft with Anime Draft and Superhero Draft modes. Players can join from different countries using a six-character room code. Live room state is synchronized through Supabase Realtime.
 
 ## Features
 
@@ -9,10 +9,11 @@ A mobile-first, two-player anime character auction draft. Players can join from 
 - $20 budget and five roster slots per player.
 - Alternating auction turns: bid or PASS.
 - Automatic budget deduction and roster tracking.
-- Built-in random pool of 180 characters from six selected anime.
+- Built-in random pool of 91 characters across five anime series.
 - Character artwork lookup via AniList GraphQL; images are optional and cached per device, then saved to the room state by the host.
 - Live updates between both phones.
 - Final team screen.
+- Superhero Draft: a separate mode with 35 randomly revealed superpowers, the same $20 budget, five slots per player, and a final showcase of the abilities each player bought. No automatic winner or battle simulation.
 
 ## Important
 
@@ -52,13 +53,14 @@ You can also deploy the folder with Netlify or Cloudflare Pages.
 ## How to play
 
 1. Both players open the same published website.
-2. One player creates a room and shares the six-character code.
-3. The other player enters their name and the room code.
-4. The host starts the draft. The first random character is revealed automatically.
-5. Players alternate turns. On your turn, raise the bid using +$1, +$2 or +$5, or choose PASS.
-6. If the opponent passes after a bid, the highest bidder wins the character and pays the bid.
-7. After each auction, the host reveals the next random character. Previously revealed characters are blocked from appearing again.
-8. Repeat until both teams have five characters, then compare the completed teams.
+2. The room creator selects Anime Draft or Superhero Draft before creating the room. The invited player automatically joins that selected mode.
+3. One player creates a room and shares the six-character code.
+4. The other player enters their name and the room code.
+5. The host starts the draft. The first random character or superpower is revealed automatically.
+6. Players alternate turns. On your turn, raise the bid using +$1, +$2 or +$5, or choose PASS.
+7. If the opponent passes after a bid, the highest bidder wins the character or ability and pays the bid.
+8. After each auction, the host reveals the next random item. Previously revealed items are blocked from appearing again.
+9. Repeat until both players have five items, then compare the completed teams or superheroes. In Superhero Draft, the game only displays the builds; players decide who is cooler.
 
 ### Auction rules in this version
 
@@ -71,7 +73,7 @@ You can also deploy the folder with Netlify or Cloudflare Pages.
 
 ## Character catalogue
 
-Character search is powered by the public Jikan API. Search by character name (for example, `Ichigo`, `Naruto`, `Gojo`, `Luffy`, `Aizen`). Search availability and images depend on the upstream API. The catalogue is broad but not guaranteed to contain every character.
+Anime character artwork is looked up through AniList with Jikan as a fallback. Artwork is optional; the auction can continue if image services are unavailable.
 
 ## Current prototype limitations
 
@@ -88,3 +90,8 @@ The game uses a built-in pool of 91 characters: 30 Naruto characters, 29 Bleach 
 
 ## Updating an existing project
 If you already created the `draft_rooms` table and `draft_action` function, run the complete current `supabase.sql` in Supabase SQL Editor after deploying these files. The script uses `create or replace function` and does not delete existing rooms. Back up important data before changing a live project.
+
+
+## Superhero Draft
+
+Choose Superhero Draft when creating a new room. Each player starts with $20 and five ability slots. The host reveals one random ability per round from a pool of 35 original generic superpowers. Players bid using the same auction rules as Anime Draft. The final screen shows each player’s superhero concept and all five acquired abilities. There is no automated strength ranking, canonical power comparison, or battle simulation.

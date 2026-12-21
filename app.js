@@ -9,6 +9,7 @@ const $ = (id) => document.getElementById(id);
 const screens = ["setup-screen","lobby-screen","game-screen","finish-screen"];
 let roomCode = null, playerId = null, isHost = false, roomState = null, channel = null;
 let selectedCharacter = null, searchResults = [], toastTimer = null, sessionRestoreCancelled = false;
+let selectedMode = "anime";
 let syncTimer = null, syncInFlight = false;
 const SESSION_KEY = "anime-auction-session-v1";
 
@@ -27,9 +28,50 @@ const CHARACTER_POOL = [
   {name:"Levi Ackerman",anime:"Attack on Titan"}
 ];
 
+
+const SUPERPOWER_POOL = [
+  {name:"Сверхскорость",emoji:"⚡",category:"Скорость",description:"Двигается и реагирует невероятно быстро."},
+  {name:"Лазерный взгляд",emoji:"🔴",category:"Атака",description:"Выпускает мощные энергетические лучи из глаз."},
+  {name:"Полёт",emoji:"🪽",category:"Мобильность",description:"Свободно летает и маневрирует в воздухе."},
+  {name:"Неуязвимая броня",emoji:"🛡️",category:"Защита",description:"Тело защищено прочной энергетической бронёй."},
+  {name:"Сверхсила",emoji:"💪",category:"Сила",description:"Обладает огромной физической мощью."},
+  {name:"Телепортация",emoji:"🌀",category:"Мобильность",description:"Мгновенно перемещается на большие расстояния."},
+  {name:"Регенерация",emoji:"💚",category:"Выживание",description:"Очень быстро восстанавливается после повреждений."},
+  {name:"Невидимость",emoji:"👻",category:"Скрытность",description:"Может становиться невидимым по желанию."},
+  {name:"Чтение мыслей",emoji:"🧠",category:"Разум",description:"Может узнавать мысли других людей."},
+  {name:"Управление временем",emoji:"⏳",category:"Контроль",description:"Может замедлять или останавливать время."},
+  {name:"Управление огнём",emoji:"🔥",category:"Стихия",description:"Создаёт и контролирует пламя."},
+  {name:"Управление льдом",emoji:"❄️",category:"Стихия",description:"Создаёт лёд и замораживает объекты."},
+  {name:"Молнии",emoji:"🌩️",category:"Стихия",description:"Генерирует и направляет электрические разряды."},
+  {name:"Телекинез",emoji:"🫴",category:"Контроль",description:"Передвигает предметы силой мысли."},
+  {name:"Сверхинтеллект",emoji:"🎓",category:"Разум",description:"Молниеносно анализирует и решает сложные задачи."},
+  {name:"Бессмертие",emoji:"♾️",category:"Выживание",description:"Не стареет и не умирает естественным путём."},
+  {name:"Создание клонов",emoji:"👥",category:"Тактика",description:"Создаёт несколько собственных копий."},
+  {name:"Управление гравитацией",emoji:"🌌",category:"Контроль",description:"Меняет силу и направление гравитации."},
+  {name:"Сверхчувства",emoji:"👁️",category:"Восприятие",description:"Обладает невероятным зрением, слухом и реакцией."},
+  {name:"Водное дыхание",emoji:"🌊",category:"Выживание",description:"Может дышать и свободно двигаться под водой."},
+  {name:"Энергетический щит",emoji:"🔰",category:"Защита",description:"Создаёт защитные энергетические барьеры."},
+  {name:"Поглощение энергии",emoji:"🔋",category:"Энергия",description:"Поглощает чужую энергию и использует её."},
+  {name:"Управление растениями",emoji:"🌿",category:"Стихия",description:"Оживляет растения и управляет ими."},
+  {name:"Звуковая волна",emoji:"🔊",category:"Атака",description:"Создаёт мощные звуковые импульсы."},
+  {name:"Изменение размера",emoji:"📏",category:"Тело",description:"Может становиться огромным или крошечным."},
+  {name:"Эластичное тело",emoji:"🧬",category:"Тело",description:"Растягивает и меняет форму своего тела."},
+  {name:"Порталы",emoji:"🚪",category:"Мобильность",description:"Открывает проходы между разными местами."},
+  {name:"Контроль над металлом",emoji:"⚙️",category:"Контроль",description:"Притягивает, сгибает и перемещает металл."},
+  {name:"Ядовитое касание",emoji:"☠️",category:"Атака",description:"Может выделять сильный яд при прикосновении."},
+  {name:"Адаптация",emoji:"🧩",category:"Выживание",description:"Постепенно приспосабливается к любой среде."},
+  {name:"Копирование способностей",emoji:"🪞",category:"Особая",description:"Временно повторяет способность другого."},
+  {name:"Управление погодой",emoji:"🌪️",category:"Стихия",description:"Вызывает ветер, штормы и грозы."},
+  {name:"Сверхпрыжок",emoji:"🦘",category:"Мобильность",description:"Прыгает на огромные расстояния и высоту."},
+  {name:"Манипуляция удачей",emoji:"🍀",category:"Особая",description:"Может влиять на вероятность событий."},
+  {name:"Астральная проекция",emoji:"✨",category:"Разум",description:"Может отделять сознание от физического тела."}
+];
+function getSuperpower(name){ return SUPERPOWER_POOL.find(x=>x.name===name) || {name,emoji:"✨",category:"Способность",description:"Особая способность супергероя."}; }
+
 function pickRandomCharacter(){
+  const pool = roomState?.mode === "superhero" ? SUPERPOWER_POOL.map(x=>({name:x.name,anime:"Superhero ability"})) : CHARACTER_POOL;
   const used = new Set((roomState?.usedCharacters || []).map(x=>`${x.anime}::${x.name}`));
-  const available = CHARACTER_POOL.filter(c=>!used.has(`${c.anime}::${c.name}`));
+  const available = pool.filter(c=>!used.has(`${c.anime}::${c.name}`));
   if(!available.length) return null;
   return available[Math.floor(Math.random()*available.length)];
 }
@@ -101,14 +143,14 @@ function playerLabel(id){return roomState?.players?.find(p=>p.id===id)?.name || 
 function slotsLeft(p){return Math.max(0,5-(p?.team?.length||0));}
 function canBid(){return roomState?.status==="auction" && roomState.currentTurnId===playerId && slotsLeft(me())>0 && me().budget>0;}
 
-function initialState(hostId,hostName){
-  return {status:"waiting",hostId,players:[{id:hostId,name:hostName,budget:20,team:[]}],currentCharacter:null,currentBid:0,highestBidderId:null,currentTurnId:null,passCount:0,round:0,lastResult:null};
+function initialState(hostId,hostName,mode="anime"){
+  return {mode,status:"waiting",hostId,players:[{id:hostId,name:hostName,budget:20,team:[]}],currentCharacter:null,currentBid:0,highestBidderId:null,currentTurnId:null,passCount:0,round:0,lastResult:null};
 }
 async function createRoom(){
   if(!configured){message("setup-message","Сначала подключи Supabase по инструкции в README.md.");return;}
   const name=$("player-name").value.trim()||"Player 1";
   playerId=crypto.randomUUID();isHost=true;roomCode=makeCode();
-  const state=initialState(playerId,name);
+  const state=initialState(playerId,name,selectedMode);
   const {error}=await db.from("draft_rooms").insert({code:roomCode,state});
   if(error){message("setup-message","Не удалось создать комнату: "+error.message);return;}
   await enterRoom();
@@ -144,6 +186,7 @@ function render(){
   $("lobby-code").textContent=roomCode||"------";$("game-code").textContent=roomCode||"------";
   if(roomState.status==="waiting"){
     showScreen("lobby-screen");
+    $("lobby-mode").textContent=roomState.mode==="superhero"?"🦸 Superhero Draft":"⚔️ Anime Draft";
     $("lobby-player-one").textContent=roomState.players[0]?.name||"Player 1";
     $("lobby-player-two").textContent=roomState.players[1]?.name||"Ожидаем друга…";
     $("lobby-player-two-sub").textContent=roomState.players[1]?"Подключён":"Отправь ему код комнаты";
@@ -156,6 +199,10 @@ function render(){
 }
 function renderGame(){
   const round=roomState.round||1;
+  const isHero=roomState.mode==="superhero";
+  $("game-mode-eyebrow").textContent=isHero?"SUPERHERO AUCTION":"LIVE ANIME AUCTION";
+  $("game-mode-caption").textContent=isHero?"🦸 Создай своего супергероя":"⚔️ Anime Draft";
+  $("teams-heading-title").textContent=isHero?"Способности героев":"Команды";
   $("round-title").textContent=`Раунд ${round}`;
   $("score-strip").innerHTML=roomState.players.map(p=>`<div class="score-card ${p.id===roomState.currentTurnId?"active":""}"><div class="score-top"><span>${escapeHtml(p.name)}</span><span>${p.team.length}/5</span></div><div class="score-money">$${p.budget}</div><div class="score-meta">${slotsLeft(p)} слота · ${p.id===playerId?"ТЫ":"СОПЕРНИК"}</div></div>`).join("");
   $("current-bid").textContent="$"+(roomState.currentBid||0);
@@ -163,7 +210,12 @@ function renderGame(){
   $("auction-status").textContent=roomState.status==="auction"?"ТОРГИ ИДУТ":"АУКЦИОН ЗАВЕРШЁН";
   const c=roomState.currentCharacter;
   $("character-card").className="character-card"+(c?"":" empty-character");
-  $("character-card").innerHTML=c?`<img src="${escapeHtml(c.image||"")}" alt="${escapeHtml(c.name)}" onerror="this.style.display='none'"><div class="character-info"><h3>${escapeHtml(c.name)}</h3><p>${escapeHtml(c.anime||"Anime character")}</p></div>`:`<div class="character-placeholder">✦</div><h3>Выбираем персонажа…</h3><p>Следующий персонаж будет выбран случайно.</p>`;
+  if(c && isHero){
+    const power=getSuperpower(c.name);
+    $("character-card").innerHTML=`<div class="power-card-art"><span>${power.emoji}</span><small>${escapeHtml(power.category)}</small></div><div class="power-card-copy"><h3>${escapeHtml(power.name)}</h3><p>${escapeHtml(power.description)}</p></div>`;
+  }else{
+    $("character-card").innerHTML=c?`<img src="${escapeHtml(c.image||"")}" alt="${escapeHtml(c.name)}" onerror="this.style.display='none'"><div class="character-info"><h3>${escapeHtml(c.name)}</h3><p>${escapeHtml(c.anime||"Anime character")}</p></div>`:`<div class="character-placeholder">✦</div><h3>Выбираем персонажа…</h3><p>Следующий персонаж будет выбран случайно.</p>`;
+  }
   const myTurn=roomState.currentTurnId===playerId;
   $("turn-notice").textContent=roomState.status==="auction"?(myTurn?"ТВОЙ ХОД — ПОВЫШАЙ СТАВКУ ИЛИ PASS":`Ход игрока ${playerLabel(roomState.currentTurnId)}`):(roomState.status==="between"?"Аукцион завершён. Ждём следующего персонажа.":"");
   $("bid-controls").classList.toggle("hidden",roomState.status!=="auction"||!myTurn);
@@ -171,7 +223,7 @@ function renderGame(){
   $("free-pick-btn").classList.toggle("hidden",!(myTurn&&roomState.status==="auction"&&me()?.budget===0));
   document.querySelectorAll(".bid-btn").forEach(b=>b.disabled=!canBid()||(me().budget<(roomState.currentBid+Number(b.dataset.step))));
   $("pass-btn").disabled=!myTurn||roomState.status!=="auction";
-  $("team-grid").innerHTML=roomState.players.map(p=>`<div class="team-card"><h4><span>${escapeHtml(p.name)}</span><span>${p.team.length}/5</span></h4>${p.team.map(x=>`<div class="team-slot">${x.image?`<img src="${escapeHtml(x.image)}" alt="">`:""}<div><b>${escapeHtml(x.name)}</b><small>Куплен за $${x.price}</small></div></div>`).join("")}${Array.from({length:slotsLeft(p)},()=>'<div class="slot-empty">＋ Свободный слот</div>').join("")}</div>`).join("");
+  $("team-grid").innerHTML=roomState.players.map(p=>`<div class="team-card"><h4><span>${escapeHtml(p.name)}</span><span>${p.team.length}/5</span></h4>${p.team.map(x=>{const power=isHero?getSuperpower(x.name):null;return `<div class="team-slot">${isHero?`<span class="mini-power-icon">${power.emoji}</span>`:(x.image?`<img src="${escapeHtml(x.image)}" alt="">`:"")}<div><b>${escapeHtml(x.name)}</b><small>${isHero?escapeHtml(power.category)+" · ":"Куплен за "}$${x.price}</small></div></div>`;}).join("")}${Array.from({length:slotsLeft(p)},()=>'<div class="slot-empty">＋ Свободный слот</div>').join("")}</div>`).join("");
   if(roomState.status==="between"){
     $("between-title").textContent=roomState.lastResult?`${roomState.lastResult.name} — ${roomState.lastResult.winnerName}`:"Первый раунд готов";
     $("between-subtitle").textContent="Нажми кнопку, чтобы случайно открыть следующего персонажа.";
@@ -180,7 +232,14 @@ function renderGame(){
 }
 function renderFinal(){
   showScreen("finish-screen");
-  $("final-teams").innerHTML=roomState.players.map(p=>`<div class="final-team"><h3>${escapeHtml(p.name)} · ${p.team.length}/5 · остаток $${p.budget}</h3>${p.team.map(x=>`<div class="team-slot">${x.image?`<img src="${escapeHtml(x.image)}" alt="">`:""}<div><b>${escapeHtml(x.name)}</b><small>$${x.price}</small></div></div>`).join("")}</div>`).join("");
+  const isHero=roomState.mode==="superhero";
+  $("finish-title").textContent=isHero?"Ваши супергерои готовы!":"Теперь время битвы";
+  $("finish-main-title").innerHTML=isHero?"Герои<br><span>созданы.</span>":"Команды<br><span>собраны.</span>";
+  $("finish-description").textContent=isHero?"Посмотрите, какие способности вы собрали. А кто круче — решайте сами!":"Сравните команды и решите сами, чей состав круче.";
+  $("final-teams").innerHTML=roomState.players.map(p=>{
+    const body=isHero?`<div class="hero-final-art"><div class="hero-manikin"><svg viewBox="0 0 120 180" role="img" aria-label="Манекен супергероя"><circle cx="60" cy="25" r="17"/><path d="M42 48 Q60 39 78 48 L88 95 L77 101 L73 78 L79 145 L66 145 L60 105 L54 145 L41 145 L47 78 L42 101 L31 95 Z"/><path d="M43 52 L23 91 L32 97 L49 70 M77 52 L97 91 L88 97 L71 70" fill="none" stroke="currentColor" stroke-width="12" stroke-linecap="round"/><path d="M45 145 L38 173 L51 173 L60 145 L69 173 L82 173 L75 145"/></svg></div><div class="hero-power-cloud">${p.team.map(x=>`<span title="${escapeHtml(x.name)}">${getSuperpower(x.name).emoji}</span>`).join("")}</div></div><div class="hero-power-list">${p.team.map(x=>{const power=getSuperpower(x.name);return `<div class="hero-power-row"><span>${power.emoji}</span><div><b>${escapeHtml(x.name)}</b><small>${escapeHtml(power.description)}</small></div><strong>$${x.price}</strong></div>`;}).join("")}</div>`:p.team.map(x=>`<div class="team-slot">${x.image?`<img src="${escapeHtml(x.image)}" alt="">`:""}<div><b>${escapeHtml(x.name)}</b><small>$${x.price}</small></div></div>`).join("");
+    return `<div class="final-team ${isHero?"hero-final-team":""}"><h3>${escapeHtml(p.name)} · ${p.team.length}/5 · остаток $${p.budget}</h3>${body}</div>`;
+  }).join("");
 }
 async function updateState(state){
   const {error}=await db.from("draft_rooms").update({state,updated_at:new Date().toISOString()}).eq("code",roomCode);
@@ -221,9 +280,10 @@ async function nextCharacter(){
   button.disabled=true;
   button.textContent="Выбираем персонажа…";
   // Start the round immediately; artwork is optional and must never block the auction.
+  const isHero=roomState.mode==="superhero";
   const character={...picked,image:""};
   const started=await action(roomState.round===0?"start":"next",null,character);
-  if(started){
+  if(started && !isHero){
     const roomAtRequest=roomCode;
     const roundAtRequest=roomState.round;
     getCharacterImage(picked).then(async imageUrl=>{
@@ -269,6 +329,10 @@ async function restoreSession(){
   render();
 }
 
+document.querySelectorAll(".mode-option").forEach(button=>button.addEventListener("click",()=>{
+  selectedMode=button.dataset.mode;
+  document.querySelectorAll(".mode-option").forEach(x=>x.classList.toggle("selected",x===button));
+}));
 $("create-room").addEventListener("click",createRoom);
 $("join-room").addEventListener("click",joinRoom);
 $("room-code").addEventListener("input",e=>e.target.value=e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,""));

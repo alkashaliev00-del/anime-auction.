@@ -22,13 +22,18 @@
       <div class="hero">
         <div class="eyebrow">BUILD YOUR DREAM TEAM</div>
         <h1>Anime Auction<br><span>Draft.</span></h1>
-        <p>Собери сильнейшую команду из героев Naruto, Bleach и других популярных аниме. Торгуйся с другом в реальном времени.</p>
-        <div class="hero-tags"><span>✦ 6 популярных аниме</span><span>◈ 2 игрока</span><span>＄ $20 бюджет</span></div>
+        <p>Выбирай режим, торгуйся с другом и собирай свою команду аниме или уникального супергероя.</p>
+        <div class="hero-tags"><span>✦ 3 режима</span><span>◈ 2 игрока</span><span>＄ $20 бюджет</span></div>
       </div>
 
       <div class="panel setup-panel">
         <label class="field-label" for="player-name">ТВОЁ ИМЯ</label>
         <input id="player-name" class="text-input" maxlength="18" placeholder="Например, Ermek" autocomplete="nickname">
+        <label class="field-label mode-label">ВЫБЕРИ РЕЖИМ ДЛЯ НОВОЙ КОМНАТЫ</label>
+        <div class="mode-picker" id="mode-picker">
+          <button type="button" class="mode-option selected" data-mode="anime"><span class="mode-emoji">⚔️</span><b>Anime Draft</b><small>Собери команду аниме</small></button>
+          <button type="button" class="mode-option" data-mode="superhero"><span class="mode-emoji">🦸</span><b>Superhero Draft</b><small>Создай своего героя</small></button>
+        </div>
         <button id="create-room" class="primary-btn">Создать комнату <span>→</span></button>
         <div class="or-line"><span>ИЛИ ПРИСОЕДИНИТЬСЯ</span></div>
         <label class="field-label" for="room-code">КОД КОМНАТЫ</label>
@@ -41,7 +46,7 @@
 
     <section id="lobby-screen" class="screen hidden">
       <div class="section-head">
-        <div><div class="eyebrow">PRIVATE ROOM</div><h2>Комната ожидания</h2></div>
+        <div><div class="eyebrow">PRIVATE ROOM</div><h2>Комната ожидания</h2><p id="lobby-mode" class="mode-caption">Anime Draft</p></div>
         <span class="room-code" id="lobby-code">------</span>
       </div>
       <div class="panel lobby-panel">
@@ -56,7 +61,7 @@
 
     <section id="game-screen" class="screen hidden">
       <div class="game-topline">
-        <div><div class="eyebrow">LIVE AUCTION</div><h2 id="round-title">Раунд 1</h2></div>
+        <div><div class="eyebrow" id="game-mode-eyebrow">LIVE AUCTION</div><h2 id="round-title">Раунд 1</h2><p id="game-mode-caption" class="mode-caption">Anime Draft</p></div>
         <span class="room-code" id="game-code">------</span>
       </div>
       <button id="leave-game-room" class="secondary-btn">← Выйти из комнаты</button>
@@ -89,18 +94,18 @@
         </div>
       </div>
 
-      <div class="teams-heading"><h3>Команды</h3><span>5 СЛОТОВ НА ИГРОКА</span></div>
+      <div class="teams-heading"><h3 id="teams-heading-title">Команды</h3><span>5 СЛОТОВ НА ИГРОКА</span></div>
       <div id="team-grid" class="team-grid"></div>
       <p id="game-message" class="message" aria-live="polite"></p>
     </section>
 
     <section id="finish-screen" class="screen hidden">
       <div class="eyebrow">DRAFT COMPLETE</div>
-      <h1>Команды<br><span>собраны.</span></h1>
+      <h1 id="finish-main-title">Команды<br><span>собраны.</span></h1>
       <div id="final-teams" class="final-teams"></div>
       <div class="panel finish-panel">
-        <h3>Теперь время битвы</h3>
-        <p>Сравните команды по силе, способностям, скорости, выносливости и синергии. Победителя определяете вы вместе.</p>
+        <h3 id="finish-title">Теперь время битвы</h3>
+        <p id="finish-description">Сравните команды и решите сами, чей состав круче.</p>
         <button id="new-room" class="primary-btn">Новая игра ↻</button>
       </div>
     </section>
