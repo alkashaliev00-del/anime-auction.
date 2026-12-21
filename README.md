@@ -10,10 +10,15 @@ A mobile-first, two-player anime character auction draft. Players can join from 
 - Alternating auction turns: bid or PASS.
 - Automatic budget deduction and roster tracking.
 - Built-in random pool of 180 characters from six selected anime.
+- Character artwork lookup via AniList GraphQL; images are optional and cached per device, then saved to the room state by the host.
 - Live updates between both phones.
 - Final team screen.
 
 ## Important
+
+Character images are fetched from AniList using its public GraphQL API. If that service is unavailable, the auction still proceeds without artwork. The game does not bundle or redistribute image files.
+
+
 
 This is a starter project, not a hosted service. To play online, you must connect a Supabase project and deploy the static site. The included SQL policies are intentionally permissive for a quick private-room prototype. Anyone who knows a room code can potentially read or alter that room. Do not use this version for real-money wagering, payments, or sensitive information.
 

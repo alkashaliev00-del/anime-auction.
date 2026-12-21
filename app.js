@@ -42,19 +42,33 @@ function pickRandomCharacter(){
 }
 
 async function getCharacterImage(character){
-  // Character selection never depends on this optional image lookup.
-  const controller = new AbortController();
-  const timer = setTimeout(()=>controller.abort(),5000);
+  // Jikan's public API is no longer a dependable source. Use AniList GraphQL instead.
+  // Cache successful URLs locally; the host then stores the URL in Supabase for both players.
+  const cacheKey="anime-auction-image-v1:"+character.name;
   try{
-    const url=`https://api.jikan.moe/v4/characters?q=${encodeURIComponent(character.name)}&limit=8`;
-    const res=await fetch(url,{signal:controller.signal});
+    const cached=localStorage.getItem(cacheKey);
+    if(cached) return cached;
+  }catch(e){}
+  const controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort(),9000);
+  const query=`query ($search: String) { Character(search: $search) { name { full } image { large } } }`;
+  try{
+    const res=await fetch("https://graphql.anilist.co",{
+      method:"POST",
+      headers:{"Content-Type":"application/json","Accept":"application/json"},
+      body:JSON.stringify({query,variables:{search:character.name}}),
+      signal:controller.signal
+    });
     if(!res.ok) return "";
     const json=await res.json();
-    const target=character.name.toLowerCase().replace(/[^a-z0-9]/g,"");
-    const match=(json.data||[]).find(x=>String(x.name||"").toLowerCase().replace(/[^a-z0-9]/g,"")===target) || (json.data||[])[0];
-    return match?.images?.webp?.image_url || match?.images?.jpg?.image_url || "";
-  }catch(e){ return ""; }
-  finally{ clearTimeout(timer); }
+    const result=json?.data?.Character;
+    const image=result?.image?.large || "";
+    if(image){ try{localStorage.setItem(cacheKey,image);}catch(e){} }
+    return image;
+  }catch(e){
+    console.warn("Character artwork lookup failed:",character.name,e);
+    return "";
+  }finally{clearTimeout(timer);}
 }
 
 function saveSession(){ if(roomCode && playerId) localStorage.setItem(SESSION_KEY, JSON.stringify({roomCode,playerId,isHost})); }
