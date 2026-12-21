@@ -23,7 +23,7 @@ const CHARACTER_POOL = [
   ].map(name=>({name,anime:"Bleach"})),
   {name:"Saitama",anime:"One-Punch Man"},
   {name:"Levi Ackerman",anime:"Attack on Titan"}
-];
+].filter(character => !/jujutsu|demon slayer|kimetsu/i.test(character.anime));
 
 
 const SUPERPOWER_POOL = [
@@ -326,7 +326,7 @@ async function restoreSession(){
   render();
 }
 
-function selectDraftMode(button){
+window.selectDraftMode = function(button){
   if(!button || !button.dataset.mode) return;
   selectedMode=button.dataset.mode;
   document.querySelectorAll(".mode-option").forEach(option=>{
@@ -334,15 +334,15 @@ function selectDraftMode(button){
     option.classList.toggle("selected",active);
     option.setAttribute("aria-pressed",active?"true":"false");
   });
-}
-// Delegated click handling is more reliable on mobile Safari than relying on text selection/tap defaults.
+};
+// Inline button handlers are used for reliable taps in mobile Safari; delegated handlers remain as fallback.
 $("mode-picker").addEventListener("click",event=>{
-  const button=event.target.closest(".mode-option");
+  const button=event.target.closest("button.mode-option");
   if(button) selectDraftMode(button);
 });
 $("mode-picker").addEventListener("keydown",event=>{
   if(event.key!=="Enter" && event.key!==" ") return;
-  const button=event.target.closest(".mode-option");
+  const button=event.target.closest("button.mode-option");
   if(button){event.preventDefault();selectDraftMode(button);}
 });
 $("create-room").addEventListener("click",createRoom);

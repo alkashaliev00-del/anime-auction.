@@ -85,7 +85,7 @@ Anime character artwork is looked up through AniList with Jikan as a fallback. A
 
 
 ## Random character mode
-The game uses a built-in pool of 91 characters: 30 Naruto characters, 29 Bleach characters, 30 Jujutsu Kaisen characters, Saitama (One-Punch Man), and Levi Ackerman (Attack on Titan). Demon Slayer is excluded completely. No other One-Punch Man or Attack on Titan characters are included. The host reveals one random character at a time; the selected character is saved to the shared room state and excluded from future draws. Character artwork lookup is optional; if image services are unavailable, the round still starts and the character name/anime are shown.
+The game uses a built-in pool of 61 characters: 30 Naruto characters, 29 Bleach characters, Saitama (One-Punch Man), and Levi Ackerman (Attack on Titan). Jujutsu Kaisen and Demon Slayer are excluded completely. No other One-Punch Man or Attack on Titan characters are included. The host reveals one random character at a time; the selected character is saved to the shared room state and excluded from future draws. Character artwork lookup is optional; if image services are unavailable, the round still starts and the character name/anime are shown.
 
 
 ## Updating an existing project
