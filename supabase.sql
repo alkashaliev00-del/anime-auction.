@@ -75,7 +75,11 @@ begin
   if p_action = 'start' then
     if p_player_id <> host_id then raise exception 'Только создатель комнаты может начать'; end if;
     if s->>'status' not in ('waiting','between') then raise exception 'Нельзя начать сейчас'; end if;
-    if p_character is null then raise exception 'Выбери персонажа'; end if;
+    if p_character is null then raise exception 'Персонаж не передан'; end if;
+    if exists (select 1 from jsonb_array_elements(coalesce(s->'usedCharacters','[]'::jsonb)) u where u->>'name'=p_character->>'name' and u->>'anime'=p_character->>'anime') then
+      raise exception 'Этот персонаж уже появлялся';
+    end if;
+    s := jsonb_set(s,'{usedCharacters}',coalesce(s->'usedCharacters','[]'::jsonb) || jsonb_build_array(jsonb_build_object('name',p_character->>'name','anime',p_character->>'anime')));
     s := jsonb_set(s,'{status}','"auction"');
     s := jsonb_set(s,'{currentCharacter}',p_character);
     s := jsonb_set(s,'{currentBid}','0');
@@ -86,10 +90,14 @@ begin
   elsif p_action = 'next' then
     if p_player_id <> host_id then raise exception 'Следующего персонажа выбирает создатель комнаты'; end if;
     if s->>'status' <> 'between' then raise exception 'Сначала заверши текущий аукцион'; end if;
-    if p_character is null then raise exception 'Выбери персонажа'; end if;
+    if p_character is null then raise exception 'Персонаж не передан'; end if;
+    if exists (select 1 from jsonb_array_elements(coalesce(s->'usedCharacters','[]'::jsonb)) u where u->>'name'=p_character->>'name' and u->>'anime'=p_character->>'anime') then
+      raise exception 'Этот персонаж уже появлялся';
+    end if;
     if jsonb_array_length(players->0->'team') >= 5 and jsonb_array_length(players->1->'team') >= 5 then
       s := jsonb_set(s,'{status}','"finished"');
     else
+      s := jsonb_set(s,'{usedCharacters}',coalesce(s->'usedCharacters','[]'::jsonb) || jsonb_build_array(jsonb_build_object('name',p_character->>'name','anime',p_character->>'anime')));
       s := jsonb_set(s,'{status}','"auction"');
       s := jsonb_set(s,'{currentCharacter}',p_character);
       s := jsonb_set(s,'{currentBid}','0');
@@ -179,3 +187,31 @@ begin
 exception when duplicate_object then null;
 when undefined_object then null;
 end $$;
+
+
+-- Safely attach optional artwork without overwriting concurrent bids or turn changes.
+create or replace function public.set_current_character_image(
+  p_code text, p_name text, p_anime text, p_image text
+) returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  r public.draft_rooms%rowtype;
+  s jsonb;
+begin
+  select * into r from public.draft_rooms where code=upper(p_code) for update;
+  if not found then raise exception 'Комната не найдена'; end if;
+  s := r.state;
+  if s->>'status'='auction'
+     and s->'currentCharacter'->>'name'=p_name
+     and s->'currentCharacter'->>'anime'=p_anime then
+    s := jsonb_set(s,'{currentCharacter,image}',to_jsonb(coalesce(p_image,'')),true);
+    update public.draft_rooms set state=s, updated_at=now() where code=upper(p_code);
+  end if;
+  return s;
+end;
+$$;
+
+grant execute on function public.set_current_character_image(text,text,text,text) to anon, authenticated;

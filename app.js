@@ -177,16 +177,10 @@ async function updateState(state){
   return true;
 }
 async function action(actionName,amount=null,character=null){
-  if(!db||!roomCode)return;
+  if(!db||!roomCode)return false;
   const {data,error}=await db.rpc("draft_action",{p_code:roomCode,p_player_id:playerId,p_action:actionName,p_amount:amount,p_character:character});
   if(error){toast(error.message);return false;}
-  if(character){
-    const seen=[...(data.usedCharacters||[]),{name:character.name,anime:character.anime}];
-    const nextData={...data,usedCharacters:seen};
-    const {error:saveError}=await db.from("draft_rooms").update({state:nextData,updated_at:new Date().toISOString()}).eq("code",roomCode);
-    if(saveError){toast("Раунд начался, но список использованных персонажей не сохранился.");}
-    roomState=nextData;
-  }else roomState=data;
+  roomState=data;
   render();
   return true;
 }
@@ -213,8 +207,18 @@ async function nextCharacter(){
   const button=$("next-character");
   button.disabled=true;
   button.textContent="Выбираем персонажа…";
-  const character={...picked,image:await getCharacterImage(picked)};
-  await action(roomState.round===0?"start":"next",null,character);
+  // Start the round immediately; artwork is optional and must never block the auction.
+  const character={...picked,image:""};
+  const started=await action(roomState.round===0?"start":"next",null,character);
+  if(started){
+    const roomAtRequest=roomCode;
+    const roundAtRequest=roomState.round;
+    getCharacterImage(picked).then(async imageUrl=>{
+      if(!imageUrl || roomCode!==roomAtRequest || !roomState || roomState.round!==roundAtRequest || roomState.status!=="auction") return;
+      const {data,error}=await db.rpc("set_current_character_image",{p_code:roomAtRequest,p_name:picked.name,p_anime:picked.anime,p_image:imageUrl});
+      if(!error && data){ roomState=data; render(); }
+    });
+  }
   button.disabled=false;
   button.textContent="Следующий случайный персонаж →";
 }
@@ -240,7 +244,9 @@ async function restoreSession(){
   const {data,error}=await db.from("draft_rooms").select("state").eq("code",roomCode).maybeSingle();
   if(error || !data){ clearSession(); return; }
   if(sessionRestoreCancelled || localStorage.getItem(SESSION_KEY)!==JSON.stringify(saved)) return;
+  if(!(data.state.players||[]).some(p=>p.id===playerId)){ clearSession(); showScreen("setup-screen"); return; }
   roomState=data.state;
+  saveSession();
   channel=db.channel("draft-"+roomCode).on("postgres_changes",{event:"UPDATE",schema:"public",table:"draft_rooms",filter:`code=eq.${roomCode}`},payload=>{ roomState=payload.new.state; render(); }).subscribe();
   startRoomPolling();
   render();
