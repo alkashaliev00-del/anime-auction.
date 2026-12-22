@@ -55,3 +55,5 @@ button,input{font:inherit}button{cursor:pointer;border:0}button:disabled{opacity
 .mode-option small{font-size:11px;color:#aeb3c9;line-height:1.4;white-space:normal}
 .mode-check{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;border:1px solid #666b82;color:transparent;font-size:12px;font-weight:900}
 .mode-option.selected .mode-check{background:linear-gradient(135deg,#a68aff,#d47ce4);border-color:transparent;color:white}
+
+.bot-start-btn{margin-top:8px;border-color:#9b7cff66;background:linear-gradient(100deg,#9b7cff18,#ff6d9d12);}

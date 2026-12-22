@@ -8,22 +8,22 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=20261222-3">
+  <link rel="stylesheet" href="styles.css?v=20261222-bot1">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
   <main class="app-shell">
     <header class="topbar">
       <a class="brand" href="#"><span class="brand-mark">A</span><span>ANIME <b>AUCTION</b></span></a>
-      <span class="online-pill"><i></i> 1 VS 1 ONLINE</span>
+      <span class="online-pill"><i></i> ONLINE + BOT</span>
     </header>
 
     <section id="setup-screen" class="screen">
       <div class="hero">
         <div class="eyebrow">BUILD YOUR DREAM TEAM</div>
         <h1>Anime Auction<br><span>Draft.</span></h1>
-        <p>Выбирай режим, торгуйся с другом и собирай команду аниме или создавай собственного супергероя.</p>
-        <div class="hero-tags"><span>✦ 2 режима</span><span>◈ 2 игрока</span><span>＄ $20 бюджет</span></div>
+        <p>Выбирай режим, торгуйся с другом онлайн или проверь себя против бота.</p>
+        <div class="hero-tags"><span>✦ 2 режима</span><span>◈ Игрок или бот</span><span>＄ $20 бюджет</span></div>
       </div>
 
       <div class="panel setup-panel">
@@ -34,7 +34,8 @@
           <button type="button" class="mode-option selected" data-mode="anime" aria-pressed="true" onclick="selectDraftMode(this)"><span class="mode-emoji">⚔️</span><span class="mode-copy"><b>Anime Draft</b><small>Собери команду любимых персонажей</small></span><span class="mode-check">✓</span></button>
           <button type="button" class="mode-option" data-mode="superhero" aria-pressed="false" onclick="selectDraftMode(this)"><span class="mode-emoji">🦸</span><span class="mode-copy"><b>Superhero Draft</b><small>Собери супергероя из случайных способностей</small></span><span class="mode-check">✓</span></button>
         </div>
-        <button id="create-room" class="primary-btn">Создать комнату <span>→</span></button>
+        <button id="create-room" class="primary-btn">Создать онлайн-комнату <span>→</span></button>
+        <button id="play-bot" class="secondary-btn bot-start-btn">🤖 Играть с ботом</button>
         <div class="or-line"><span>ИЛИ ПРИСОЕДИНИТЬСЯ</span></div>
         <label class="field-label" for="room-code">КОД КОМНАТЫ</label>
         <input id="room-code" class="text-input code-input" maxlength="6" placeholder="ABC123" autocapitalize="characters">
@@ -113,6 +114,6 @@
     <footer class="footer">ANIME AUCTION DRAFT <span>UNOFFICIAL FAN PROJECT</span></footer>
   </main>
   <div id="toast" class="toast" role="status"></div>
-  <script src="app.js?v=20261222-3"></script>
+  <script src="app.js?v=20261222-bot1"></script>
 </body>
 </html>

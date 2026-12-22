@@ -11,6 +11,7 @@ let roomCode = null, playerId = null, isHost = false, roomState = null, channel 
 let selectedCharacter = null, searchResults = [], toastTimer = null, sessionRestoreCancelled = false;
 let selectedMode = "anime";
 let syncTimer = null, syncInFlight = false;
+let botThinking = false;
 const SESSION_KEY = "anime-auction-session-v1";
 
 // Curated random pool: Naruto (30), Bleach (29), Saitama, and Levi Ackerman. Jujutsu Kaisen and Demon Slayer are excluded.
@@ -77,8 +78,15 @@ function normalizeCharacterName(value){
   return String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"");
 }
 async function getCharacterImage(character){
+  // User-supplied portraits take priority over external image services.
+  const customImages = {
+    "Kaname Tosen": "images/kaname-tosen.webp",
+    "Sosuke Aizen": "images/sosuke-aizen.webp",
+    "Kenpachi Zaraki": "images/kenpachi-zaraki.jpeg"
+  };
+  if(character.anime === "Bleach" && customImages[character.name]) return customImages[character.name];
   // Versioned key intentionally invalidates older potentially mismatched cached portraits.
-  const cacheKey="anime-auction-image-v3:"+character.anime+":"+character.name;
+  const cacheKey="anime-auction-image-v4:"+character.anime+":"+character.name;
   try{ const cached=localStorage.getItem(cacheKey); if(cached) return cached; }catch(e){}
   const aliases=[character.name,...(IMAGE_NAME_ALIASES[character.name]||[])];
   const wanted=new Set(aliases.map(normalizeCharacterName));
@@ -151,12 +159,28 @@ function me(){ return roomState?.players?.find(p=>p.id===playerId); }
 function opponent(){ return roomState?.players?.find(p=>p.id!==playerId); }
 function escapeHtml(s=""){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function playerLabel(id){return roomState?.players?.find(p=>p.id===id)?.name || "—";}
+function isBotGame(){ return !!roomState?.botGame; }
+function botPlayerId(){ return roomState?.players?.find(p=>p.isBot)?.id || "bot"; }
 function slotsLeft(p){return Math.max(0,5-(p?.team?.length||0));}
 function canBid(){return roomState?.status==="auction" && roomState.currentTurnId===playerId && slotsLeft(me())>0 && me().budget>0;}
 
 function initialState(hostId,hostName,mode="anime"){
   return {mode,status:"waiting",hostId,players:[{id:hostId,name:hostName,budget:20,team:[]}],currentCharacter:null,currentBid:0,highestBidderId:null,currentTurnId:null,passCount:0,round:0,lastResult:null};
 }
+async function playAgainstBot(){
+  const name=$("player-name").value.trim()||"Игрок";
+  clearSession();
+  playerId=crypto.randomUUID(); isHost=true; roomCode="BOT";
+  const botId="bot-"+crypto.randomUUID();
+  roomState={...initialState(playerId,name,selectedMode),botGame:true,players:[
+    {id:playerId,name,budget:20,team:[]},
+    {id:botId,name:"🤖 Бот",budget:20,team:[],isBot:true}
+  ]};
+  sessionStorage.setItem("anime-auction-bot-game","1");
+  render();
+  await startDraft();
+}
+
 async function createRoom(){
   if(!configured){message("setup-message","Сначала подключи Supabase по инструкции в README.md.");return;}
   const name=$("player-name").value.trim()||"Player 1";
@@ -215,7 +239,7 @@ function renderGame(){
   $("game-mode-caption").textContent=isHero?"🦸 Создай своего супергероя":"⚔️ Anime Draft";
   $("teams-heading-title").textContent=isHero?"Способности героев":"Команды";
   $("round-title").textContent=`Раунд ${round}`;
-  $("score-strip").innerHTML=roomState.players.map(p=>`<div class="score-card ${p.id===roomState.currentTurnId?"active":""}"><div class="score-top"><span>${escapeHtml(p.name)}</span><span>${p.team.length}/5</span></div><div class="score-money">$${p.budget}</div><div class="score-meta">${slotsLeft(p)} слота · ${p.id===playerId?"ТЫ":"СОПЕРНИК"}</div></div>`).join("");
+  $("score-strip").innerHTML=roomState.players.map(p=>`<div class="score-card ${p.id===roomState.currentTurnId?"active":""}"><div class="score-top"><span>${escapeHtml(p.name)}</span><span>${p.team.length}/5</span></div><div class="score-money">$${p.budget}</div><div class="score-meta">${slotsLeft(p)} слота · ${p.id===playerId?"ТЫ":(p.isBot?"БОТ":"СОПЕРНИК")}</div></div>`).join("");
   $("current-bid").textContent="$"+(roomState.currentBid||0);
   $("highest-bidder").textContent=playerLabel(roomState.highestBidderId);
   $("auction-status").textContent=roomState.status==="auction"?"ТОРГИ ИДУТ":"АУКЦИОН ЗАВЕРШЁН";
@@ -228,7 +252,7 @@ function renderGame(){
     $("character-card").innerHTML=c?`<img src="${escapeHtml(c.image||"")}" alt="${escapeHtml(c.name)}" onerror="this.style.display='none'"><div class="character-info"><h3>${escapeHtml(c.name)}</h3><p>${escapeHtml(c.anime||"Anime character")}</p></div>`:`<div class="character-placeholder">✦</div><h3>Выбираем персонажа…</h3><p>Следующий персонаж будет выбран случайно.</p>`;
   }
   const myTurn=roomState.currentTurnId===playerId;
-  $("turn-notice").textContent=roomState.status==="auction"?(myTurn?"ТВОЙ ХОД — ПОВЫШАЙ СТАВКУ ИЛИ PASS":`Ход игрока ${playerLabel(roomState.currentTurnId)}`):(roomState.status==="between"?"Аукцион завершён. Ждём следующего персонажа.":"");
+  $("turn-notice").textContent=roomState.status==="auction"?(myTurn?"ТВОЙ ХОД — ПОВЫШАЙ СТАВКУ ИЛИ PASS":(roomState.players.find(p=>p.id===roomState.currentTurnId)?.isBot?"🤖 Бот думает над ставкой…":`Ход игрока ${playerLabel(roomState.currentTurnId)}`)):(roomState.status==="between"?"Аукцион завершён. Ждём следующего персонажа.":"");
   $("bid-controls").classList.toggle("hidden",roomState.status!=="auction"||!myTurn);
   $("host-next").classList.toggle("hidden",!(isHost&&roomState.status==="between"));
   $("free-pick-btn").classList.toggle("hidden",!(myTurn&&roomState.status==="auction"&&me()?.budget===0));
@@ -253,6 +277,7 @@ function renderFinal(){
   }).join("");
 }
 async function updateState(state){
+  if(isBotGame()){ roomState=state; render(); return true; }
   const {error}=await db.from("draft_rooms").update({state,updated_at:new Date().toISOString()}).eq("code",roomCode);
   if(error){toast("Ошибка синхронизации: "+error.message);return false;}
   roomState=state;
@@ -260,6 +285,7 @@ async function updateState(state){
   return true;
 }
 async function action(actionName,amount=null,character=null){
+  if(isBotGame()) return localBotGameAction(playerId,actionName,amount,character);
   if(!db||!roomCode)return false;
   const {data,error}=await db.rpc("draft_action",{p_code:roomCode,p_player_id:playerId,p_action:actionName,p_amount:amount,p_character:character});
   if(error){toast(error.message);return false;}
@@ -267,6 +293,58 @@ async function action(actionName,amount=null,character=null){
   render();
   return true;
 }
+async function localBotGameAction(actorId,actionName,amount=null,character=null){
+  const s={...roomState,players:roomState.players.map(p=>({...p,team:[...(p.team||[])]})),usedCharacters:[...(roomState.usedCharacters||[])]};
+  const idx=s.players.findIndex(p=>p.id===actorId), other=idx===0?1:0;
+  if(idx<0) return false;
+  const p=s.players[idx];
+  if(actionName==="start"||actionName==="next"){
+    if(!character || s.status!=="between") return false;
+    s.usedCharacters.push({name:character.name,anime:character.anime});
+    s.status="auction";s.currentCharacter=character;s.currentBid=0;s.highestBidderId=null;s.currentTurnId=s.hostId;s.passCount=0;s.round=(s.round||0)+1;
+  }else if(actionName==="bid"){
+    if(s.status!=="auction"||s.currentTurnId!==actorId||amount<=s.currentBid||amount>p.budget||p.team.length>=5)return false;
+    s.currentBid=amount;s.highestBidderId=actorId;s.currentTurnId=s.players[other].id;s.passCount=0;
+  }else if(actionName==="pass"){
+    if(s.status!=="auction"||s.currentTurnId!==actorId)return false;
+    if(s.highestBidderId){
+      const winner=s.players.find(x=>x.id===s.highestBidderId);
+      winner.team.push({...s.currentCharacter,price:s.currentBid});winner.budget-=s.currentBid;
+      s.status="between";s.lastResult={name:s.currentCharacter.name,winnerName:winner.name,price:s.currentBid};s.currentTurnId=null;
+    }else if(s.passCount>=1){
+      s.status="between";s.lastResult={name:s.currentCharacter.name,winnerName:"Никто",price:0};s.currentTurnId=null;
+    }else{s.passCount=1;s.currentTurnId=s.players[other].id;}
+  }else if(actionName==="free"){
+    if(s.status!=="auction"||s.currentTurnId!==actorId||p.budget!==0||p.team.length>=5)return false;
+    p.team.push({...s.currentCharacter,price:0});s.status="between";s.lastResult={name:s.currentCharacter.name,winnerName:p.name,price:0};s.currentTurnId=null;
+  }
+  if(s.status==="between"&&s.players.every(x=>x.team.length>=5))s.status="finished";
+  roomState=s;render();
+  if(s.status==="auction"&&s.currentTurnId===botPlayerId()) scheduleBotTurn();
+  return true;
+}
+function scheduleBotTurn(){
+  if(botThinking||!isBotGame())return;
+  botThinking=true;
+  setTimeout(async()=>{
+    try{
+      if(!isBotGame()||roomState?.status!=="auction"||roomState.currentTurnId!==botPlayerId())return;
+      const bot=roomState.players.find(p=>p.isBot); if(!bot)return;
+      const current=roomState.currentBid||0, maxAffordable=bot.budget;
+      // The bot varies its appetite: sometimes folds early, sometimes competes for a card.
+      const willingness=Math.random();
+      const maxBid=Math.min(maxAffordable, willingness<.22?current: willingness<.62?Math.min(7,bot.budget):bot.budget);
+      const increments=[1,2,5].filter(n=>current+n<=maxBid);
+      if(increments.length&&bot.team.length<5&&Math.random()<(current===0?.72:.58)){
+        const step=increments[Math.floor(Math.random()*increments.length)];
+        await localBotGameAction(bot.id,"bid",current+step);
+      }else{
+        await localBotGameAction(bot.id,"pass");
+      }
+    }finally{botThinking=false;}
+  },650+Math.random()*850);
+}
+
 async function startDraft(){
   if(!isHost || roomState?.players?.length!==2){ toast("Сначала дождись второго игрока."); return; }
   if(roomState.status!=="waiting"){ toast("Драфт уже запущен."); return; }
@@ -294,7 +372,7 @@ async function nextCharacter(){
   const isHero=roomState.mode==="superhero";
   const character={...picked,image:""};
   const started=await action(roomState.round===0?"start":"next",null,character);
-  if(started && !isHero){
+  if(started && !isHero && !isBotGame()){
     const roomAtRequest=roomCode;
     const roundAtRequest=roomState.round;
     getCharacterImage(picked).then(async imageUrl=>{
@@ -313,6 +391,7 @@ async function nextCharacter(){
 
 function leaveRoom(){
   sessionRestoreCancelled = true;
+  if(isBotGame()) sessionStorage.removeItem("anime-auction-bot-game");
   // Leave this browser session without changing the other player's game state.
   // The room remains in Supabase; the player can create or join another room.
   clearSession();
@@ -360,6 +439,7 @@ $("mode-picker").addEventListener("keydown",event=>{
   if(button){event.preventDefault();selectDraftMode(button);}
 });
 $("create-room").addEventListener("click",createRoom);
+$("play-bot").addEventListener("click",playAgainstBot);
 $("join-room").addEventListener("click",joinRoom);
 $("room-code").addEventListener("input",e=>e.target.value=e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,""));
 $("leave-room").addEventListener("click",leaveRoom);
