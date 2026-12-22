@@ -77,14 +77,18 @@ const IMAGE_NAME_ALIASES = {
 function normalizeCharacterName(value){
   return String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"");
 }
-async function getCharacterImage(character){
-  // User-supplied portraits take priority over external image services.
+function getCustomCharacterImage(character){
   const customImages = {
     "Kaname Tosen": "images/kaname-tosen.webp",
     "Sosuke Aizen": "images/sosuke-aizen.webp",
     "Kenpachi Zaraki": "images/kenpachi-zaraki.jpeg"
   };
-  if(character.anime === "Bleach" && customImages[character.name]) return customImages[character.name];
+  return character?.anime === "Bleach" ? (customImages[character.name] || "") : "";
+}
+async function getCharacterImage(character){
+  // User-supplied portraits take priority over external image services.
+  const customImage = getCustomCharacterImage(character);
+  if(customImage) return customImage;
   // Versioned key intentionally invalidates older potentially mismatched cached portraits.
   const cacheKey="anime-auction-image-v4:"+character.anime+":"+character.name;
   try{ const cached=localStorage.getItem(cacheKey); if(cached) return cached; }catch(e){}
@@ -370,16 +374,26 @@ async function nextCharacter(){
   button.textContent="Выбираем персонажа…";
   // Start the round immediately; artwork is optional and must never block the auction.
   const isHero=roomState.mode==="superhero";
-  const character={...picked,image:""};
+  // Put local artwork into the round state immediately (no async lookup needed).
+  const character={...picked,image:getCustomCharacterImage(picked)};
   const started=await action(roomState.round===0?"start":"next",null,character);
   if(started && !isHero){
     const roomAtRequest=roomCode;
     const roundAtRequest=roomState.round;
     getCharacterImage(picked).then(async imageUrl=>{
-      if(!imageUrl || roomCode!==roomAtRequest || !roomState || roomState.round!==roundAtRequest || roomState.status!=="auction") return;
+      // Keep artwork even if the bot (or the other player) finishes the auction
+      // before an external image service responds. The card may already be in a team.
+      if(!imageUrl || roomCode!==roomAtRequest || !roomState) return;
       const latest=roomState;
-      if(latest.currentCharacter?.name!==picked.name || latest.currentCharacter?.anime!==picked.anime) return;
-      const patched={...latest,currentCharacter:{...latest.currentCharacter,image:imageUrl}};
+      const sameCharacter=(x)=>x && x.name===picked.name && x.anime===picked.anime;
+      const currentMatches=sameCharacter(latest.currentCharacter);
+      const teamHasCharacter=latest.players.some(p=>(p.team||[]).some(sameCharacter));
+      if(!currentMatches && !teamHasCharacter) return;
+      const patched={
+        ...latest,
+        currentCharacter: currentMatches ? {...latest.currentCharacter,image:imageUrl} : latest.currentCharacter,
+        players: latest.players.map(p=>({...p,team:(p.team||[]).map(item=>sameCharacter(item)?{...item,image:imageUrl}:item)}))
+      };
       if(isBotGame()){
         roomState=patched;
         render();
