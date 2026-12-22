@@ -79,9 +79,9 @@ function normalizeCharacterName(value){
 }
 function getCustomCharacterImage(character){
   const customImages = {
-    "Kaname Tosen": "images/kaname-tosen.webp",
-    "Sosuke Aizen": "images/sosuke-aizen.webp",
-    "Kenpachi Zaraki": "images/kenpachi-zaraki.jpeg"
+    "Kaname Tosen": "kaname-tosen.webp",
+    "Sosuke Aizen": "sosuke-aizen.webp",
+    "Kenpachi Zaraki": "kenpachi-zaraki.jpeg"
   };
   return character?.anime === "Bleach" ? (customImages[character.name] || "") : "";
 }

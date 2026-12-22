@@ -99,3 +99,6 @@ Choose Superhero Draft when creating a new room. Each player starts with $20 and
 
 ## Игра с ботом
 На главном экране выбери режим (Anime Draft или Superhero Draft) и нажми **«Играть с ботом»**. Онлайн-комнаты и игра с другом работают по-прежнему через Supabase. Бот играет локально в этом браузере: комната и ходы не записываются в Supabase. Его ставки меняются от раунда к раунду; он может рано сбросить торги или побороться за карточку. Для выхода нажми «Выйти из комнаты».
+
+
+Custom character portraits are stored in the repository root (not an images folder): `kaname-tosen.webp`, `kenpachi-zaraki.jpeg`, and `sosuke-aizen.webp`. The app references these root-relative paths.
