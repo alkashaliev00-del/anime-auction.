@@ -83,7 +83,10 @@ function getCustomCharacterImage(character){
     "Sosuke Aizen": "sosuke-aizen.webp",
     "Kenpachi Zaraki": "kenpachi-zaraki.jpeg"
   };
-  return character?.anime === "Bleach" ? (customImages[character.name] || "") : "";
+  const filename = character?.anime === "Bleach" ? (customImages[character.name] || "") : "";
+  // GitHub Pages serves this project from a repository subpath. Use an absolute
+  // URL so both the host and guest resolve the same image regardless of route.
+  return filename ? `${window.location.origin}/anime-auction./${filename}` : "";
 }
 async function getCharacterImage(character){
   // User-supplied portraits take priority over external image services.
