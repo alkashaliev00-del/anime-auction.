@@ -372,7 +372,7 @@ async function nextCharacter(){
   const isHero=roomState.mode==="superhero";
   const character={...picked,image:""};
   const started=await action(roomState.round===0?"start":"next",null,character);
-  if(started && !isHero && !isBotGame()){
+  if(started && !isHero){
     const roomAtRequest=roomCode;
     const roundAtRequest=roomState.round;
     getCharacterImage(picked).then(async imageUrl=>{
@@ -380,10 +380,15 @@ async function nextCharacter(){
       const latest=roomState;
       if(latest.currentCharacter?.name!==picked.name || latest.currentCharacter?.anime!==picked.anime) return;
       const patched={...latest,currentCharacter:{...latest.currentCharacter,image:imageUrl}};
+      if(isBotGame()){
+        roomState=patched;
+        render();
+        return;
+      }
       const {error}=await db.from("draft_rooms").update({state:patched,updated_at:new Date().toISOString()}).eq("code",roomAtRequest);
       if(!error && roomCode===roomAtRequest){ roomState=patched; render(); }
       else if(error) console.warn("Could not save character artwork",error);
-    });
+    }).catch(error=>console.warn("Character artwork load failed",error));
   }
   button.disabled=false;
   button.textContent="Следующий случайный персонаж →";
